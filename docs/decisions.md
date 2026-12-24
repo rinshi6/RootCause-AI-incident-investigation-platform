@@ -1,0 +1,36 @@
+# Architecture decisions
+
+Each entry records the choice, the reason, and what would change it. All were **accepted** on 2026-12-24.
+
+| # | Decision | Alternatives | Why | Reconsider when |
+|---|---|---|---|---|
+| 1 | Modular monolith | Microservices | One developer and no scaling need; boundaries are enforced by import rules | A module needs separate scaling or ownership |
+| 2 | Deterministic analysis, with an LLM only for reasoning, remediation and summary | An LLM agent per task | Statistics are cheaper, repeatable and testable, and already reach AC@1 0.744 in the first check | Ablations show that another LLM step improves ranking |
+| 3 | Split by (service, fault) pair, with RE1-SS as external test | Random split | Random splits place repetitions of one experiment on both sides | More independent data is available |
+| 4 | Labels in a separate schema with separate credentials | Naming conventions | A permission error is stronger than a promise | Never |
+| 5 | Canonical 480 s windows with random onset | Raw windows | Raw length and midpoint reveal the fault family and the onset | The ablation shows a major loss on memory faults |
+| 6 | PostgreSQL + pgvector | Pinecone, Qdrant, Weaviate | One database, transactions and joins; the knowledge base has hundreds of rows | Millions of vectors, or strict latency targets |
+| 7 | Job queue in PostgreSQL (`SKIP LOCKED`) | Celery, arq, Kafka | The job and its state commit in one transaction; no extra broker | Throughput exceeds a few hundred jobs per second |
+| 8 | Redis for cache, rate limits and live events only | Redis as a queue | Losing Redis must not lose work | Not expected |
+| 9 | LangGraph with a PostgreSQL checkpointer | Plain asyncio, Temporal | Parallel branches, resume and human pause are built in | The graph stays linear, in which case plain Python is simpler |
+| 10 | Official OpenAI SDK inside the nodes | LangChain model wrappers | Direct access to Responses features, usage data and errors | A second provider is needed |
+| 11 | Server-sent events | WebSockets | Updates flow one way, and the browser reconnects by itself | The client must stream data to the server |
+| 12 | In-process BM25 | Elasticsearch, PostgreSQL full-text search | A small corpus; PostgreSQL's built-in ranking is not BM25 | More than about 10,000 documents |
+| 13 | Python 3.12 | 3.13, 3.14 | Requested, and allowed by every planned package | A required package drops it |
+| 14 | Pandas and Parquet first, Spark in Phase 11 | Spark from the start | RE1-OB is 31 MB; Spark would add startup time and memory use for no gain | Processing exceeds one machine's memory |
+| 15 | Docker Engine inside WSL for local development | Docker Desktop | Lower memory use and no Windows administrator prompt; the Compose file is the same | The computer gets more RAM, or a graphical tool is wanted |
+
+## Technology introduced later, and the trigger
+
+| Technology | Trigger |
+|---|---|
+| OpenTelemetry, Prometheus, Grafana, Langfuse, MLflow | Phase 12 (MLflow may start in Phase 10 if result files become hard to compare) |
+| PySpark, Delta Lake | Phase 11, using RE2, where data volume begins to matter |
+| Databricks | Optional version of the same Spark jobs |
+| Airflow | Several dependent scheduled jobs exist |
+| Kafka | Live ingestion replaces replay |
+| Terraform, AWS | Phase 13 |
+
+## Version check
+
+On 2026-12-24 the package indexes were read for the main dependencies. The latest releases of openai (3.76.1), langgraph (1.3.6), fastapi (0.168.4), pydantic (2.14.4), SQLAlchemy (2.1.10), alembic (1.20.1), pgvector (0.5.1), pandas (3.1.2), numpy (2.5.5), scikit-learn (1.10.0), ruptures (1.1.10) and pyspark (4.3.0) all declare support for Python 3.12. This checks declared metadata only. Phase 2 resolves them together and locks the result in `uv.lock`.

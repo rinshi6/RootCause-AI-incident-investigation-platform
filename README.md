@@ -1,0 +1,54 @@
+# RootCause AI
+
+Evidence-backed root cause analysis for microservice incidents. Statistics find the anomalies, a language model explains them, and every claim must cite evidence that code can check.
+
+**Status:** early development. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). No accuracy results are published yet.
+
+## Run it locally
+
+You need Docker and [uv](https://docs.astral.sh/uv/). uv installs Python 3.12 if it is missing.
+
+First copy `.env.example` to `.env` and change both passwords. Then start PostgreSQL and Redis in one of two ways.
+
+**Docker Desktop, Linux or macOS:**
+
+```bash
+docker compose up -d --wait
+```
+
+**Windows with Docker Engine inside WSL** (uses less memory; needs Ubuntu 24.04 in WSL). Run in PowerShell from the project folder:
+
+```powershell
+wsl -d Ubuntu-24.04 -u root bash infra/wsl/install-docker.sh        # once
+powershell -ExecutionPolicy Bypass -File infra\wsl\dev.ps1 up       # start
+powershell -ExecutionPolicy Bypass -File infra\wsl\dev.ps1 down     # stop, keeps the data
+```
+
+Then start the API:
+
+```bash
+uv sync
+uv run python -m rootcause    # http://127.0.0.1:8000/docs
+```
+
+## Checks
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest -m "not integration"   # no containers needed
+uv run pytest -m integration         # needs the containers
+```
+
+## Documentation
+
+- [Requirements](docs/01-requirements.md)
+- [Dataset analysis and leakage controls](docs/02-dataset-analysis.md)
+- [Architecture](ARCHITECTURE.md) and [decisions](docs/decisions.md)
+- [Roadmap and cost](docs/03-roadmap.md)
+- [Learning guide](docs/learning/)
+
+## Data
+
+This project uses [RCAEval](https://zenodo.org/records/14590730) by Pham et al., licensed under CC BY 4.0. The data is downloaded by script and is not included in this repository.
