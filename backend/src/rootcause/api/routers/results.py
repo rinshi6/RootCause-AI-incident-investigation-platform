@@ -118,6 +118,17 @@ class ReportOut(BaseModel):
     cost_usd: Decimal
 
 
+class SimilarIncidentOut(Out):
+    id: uuid.UUID
+    root_cause_service: str
+    fault_type: str
+    symptoms: str
+    resolution: str
+    origin: Literal["derived"] = Field(
+        default="derived", description="Generated from measurements, not written by a person"
+    )
+
+
 class FeedbackIn(BaseModel):
     verdict: Verdict
     corrected_service: str | None = None
@@ -254,6 +265,15 @@ async def get_report(incident_id: uuid.UUID, _: Viewer, database: Database) -> R
         reviewer_comment=feedback.comment if feedback else None,
         cost_usd=report.investigation.cost_usd,
     )
+
+
+@router.get("/incidents/{incident_id}/similar")
+async def get_similar(
+    incident_id: uuid.UUID, _: Viewer, database: Database
+) -> list[SimilarIncidentOut]:
+    """At most three past incidents with different causes, best match first."""
+    found = await reports.similar_incidents(database, incident_id)
+    return [SimilarIncidentOut.model_validate(incident) for incident in found]
 
 
 @router.post("/incidents/{incident_id}/feedback", status_code=status.HTTP_201_CREATED)

@@ -12,9 +12,12 @@ from typing import Any, Literal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rootcause.anomaly.analysis import Anomaly
+from rootcause.core.database import Sessions
 from rootcause.core.errors import ConflictError, NotFoundError
 from rootcause.incidents import service as incidents
-from rootcause.incidents.models import Incident
+from rootcause.incidents.models import Incident, Service
+from rootcause.investigation.history import MAX_INCIDENTS
 from rootcause.investigation.models import (
     AgentExecution,
     AgentToolCall,
@@ -26,6 +29,9 @@ from rootcause.investigation.models import (
     Recommendation,
     RootCausePrediction,
 )
+from rootcause.retrieval.library import DatabaseLibrary
+from rootcause.retrieval.search import PastIncident, Question, distinct, search
+from rootcause.retrieval.symptoms import describe_symptoms
 
 Verdict = Literal["correct", "partly_correct", "incorrect"]
 
@@ -254,6 +260,36 @@ async def give_feedback(
     await session.flush()
     await session.refresh(feedback)
     return feedback
+
+
+async def similar_incidents(sessions: Sessions, incident_id: uuid.UUID) -> list[PastIncident]:
+    """Past incidents that look like the newest result. Uses no model, so it is free."""
+    async with sessions() as session:
+        incident = await incidents.get_incident(session, incident_id)
+        investigation = await _latest_result(session, incident_id)
+        rows = await session.execute(
+            select(AnomalyRecord, Service.name)
+            .join(Service, AnomalyRecord.service_id == Service.id)
+            .where(AnomalyRecord.investigation_id == investigation.id)
+            .order_by(AnomalyRecord.score.desc(), AnomalyRecord.id)
+        )
+        anomalies = [
+            Anomaly(
+                service=service,
+                metric=record.metric,
+                score=record.score,
+                baseline=record.baseline,
+                observed=record.observed,
+                first_seen=None,
+            )
+            for record, service in rows
+        ]
+    if not anomalies:
+        return []
+    symptoms = describe_symptoms(anomalies)
+    library = DatabaseLibrary(sessions, incident.project_id, incident.opaque_case_id)
+    found = await search(library, Question(symptoms.text, symptoms.pattern), "keyword")
+    return distinct(found, MAX_INCIDENTS)
 
 
 async def get_progress(session: AsyncSession, investigation_id: uuid.UUID) -> Progress:

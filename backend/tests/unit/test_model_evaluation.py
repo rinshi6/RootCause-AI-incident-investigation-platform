@@ -15,12 +15,13 @@ def labelled(case_id: str, service: str = "productcatalogservice", fault: str = 
     return Case(case_id, "development", service, fault, ONSET, make_case().frame)
 
 
-async def test_model_and_statistics_are_scored_on_the_same_cases() -> None:
+async def test_variants_are_scored_on_the_same_cases() -> None:
     server = FakeOpenAI(answer(), advice())
     client = ModelClient(server.api, "gpt-6-luna")
-    (outcome,) = await evaluate([labelled("case-1")], client, Decimal("0.05"))
-    assert (outcome.model_rank, outcome.statistics_rank) == (1, None)
-    assert (outcome.answered_by, outcome.calls) == ("model", 2)
+    limit = Decimal("0.05")
+    outcomes = await evaluate([labelled("case-1")], ["llm_no_rag"], client, limit)
+    assert [(o.variant, o.rank) for o in outcomes] == [("statistical", None), ("llm_no_rag", 1)]
+    assert [(o.answered_by, o.calls) for o in outcomes] == [("statistics", 0), ("model", 2)]
 
     # The data gives neither the label nor the dataset away.
     sent = json.dumps(server.requests[0]["input"]).lower()
@@ -28,13 +29,14 @@ async def test_model_and_statistics_are_scored_on_the_same_cases() -> None:
 
     # An invalid answer counts as what the user gets: the statistical ranking.
     failing = ModelClient(FakeOpenAI(completed("{}")).api, "gpt-6-luna")
-    (fallback,) = await evaluate([labelled("case-2")], failing, Decimal("0.05"))
-    assert (fallback.model_rank, fallback.answered_by) == (None, "statistics")
+    outcomes += await evaluate([labelled("case-2")], ["llm_no_rag"], failing, limit)
+    assert (outcomes[-1].rank, outcomes[-1].answered_by) == (None, "statistics")
 
-    result = summarize([outcome, fallback])
-    assert (result["model"]["ac1"], result["statistics"]["ac1"]) == (0.5, 0)
-    assert result["reasons"] == {"model_output_invalid": 1}
-    assert Decimal(result["cost_usd"]) == outcome.cost_usd + fallback.cost_usd
+    result = summarize(outcomes)
+    assert (result["llm_no_rag"]["ac1"], result["statistical"]["ac1"]) == (0.5, 0)
+    assert result["llm_no_rag"]["reasons"] == {"model_output_invalid": 1}
+    assert Decimal(result["llm_no_rag"]["cost_usd"]) == sum(o.cost_usd for o in outcomes)
+    assert Decimal(result["statistical"]["cost_usd"]) == 0
 
 
 @pytest.mark.parametrize(("count", "expected"), [(None, 6), (3, 3), (99, 6)])

@@ -6,6 +6,9 @@ These use the database owner's password, which the API and the worker never load
 import argparse
 import getpass
 import sys
+import uuid
+from decimal import Decimal
+from itertools import batched
 
 import psycopg
 from alembic import command
@@ -19,17 +22,26 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from rootcause import models  # noqa: F401 - registers all tables
+from rootcause.core.aio import run
 from rootcause.core.config import (
     CHECKPOINT_SCHEMA,
     EVALUATION_ROLE,
     INFERENCE_ROLE,
     AdminSettings,
+    get_settings,
 )
+from rootcause.core.errors import DomainError
+from rootcause.evaluation import knowledge
 from rootcause.evaluation.labels import import_labels
+from rootcause.evaluation.statistics import load_cases
 from rootcause.identity.models import Role
 from rootcause.identity.service import new_user
+from rootcause.llm.client import ModelClient, create_model_client
+from rootcause.llm.ledger import MemoryLedger
 
 MIN_PASSWORD_LENGTH = 12
+EMBEDDING_LIMIT_USD = Decimal("0.01")
+EMBEDDING_BATCH = 100
 
 
 def alembic_config(engine: Engine) -> Config:
@@ -105,6 +117,40 @@ def _import_labels(settings: AdminSettings, dataset: str) -> str | None:
     return None
 
 
+async def _embed(
+    engine: Engine, model: ModelClient, missing: dict[uuid.UUID, str], ledger: MemoryLedger
+) -> None:
+    """Save after every batch, so that an interruption loses little of what was paid for."""
+    for ids in batched(missing, EMBEDDING_BATCH):
+        vectors = await model.embed([missing[i] for i in ids], "knowledge", ledger)
+        with engine.begin() as connection:
+            knowledge.add_embeddings(connection, dict(zip(ids, vectors, strict=True)))
+
+
+def _build_knowledge(settings: AdminSettings, dataset: str, pay: bool) -> str | None:
+    cases = load_cases(settings.eval_dir.parent, dataset)
+    entries = knowledge.past_incidents([case for case in cases if case.split == "development"])
+    engine = create_engine(settings.evaluation_url)
+    try:
+        with engine.begin() as connection:
+            knowledge.store(connection, dataset, entries)
+            missing = knowledge.without_embedding(connection)
+        print(f"{len(entries)} past incidents stored, {len(missing)} texts without an embedding")
+        if not missing:
+            return None
+        if not pay:
+            print("Keyword search works. --pay adds the embeddings, for at most $0.01.")
+            return None
+        ledger, model = MemoryLedger(EMBEDDING_LIMIT_USD), create_model_client(get_settings())
+        run(_embed(engine, model, missing, ledger))
+        print(f"embedded for ${ledger.total_usd}")
+    except DomainError as error:
+        return error.detail
+    finally:
+        engine.dispose()
+    return None
+
+
 def main() -> str | None:
     """Return an error message, which becomes exit code 1, or None for success."""
     parser = argparse.ArgumentParser(prog="python -m rootcause.manage")
@@ -115,6 +161,11 @@ def main() -> str | None:
     user.add_argument("--role", type=Role, choices=list(Role), default=Role.VIEWER)
     labels = commands.add_parser("import-labels", help="load labels into the eval schema")
     labels.add_argument("dataset")
+    history = commands.add_parser(
+        "build-knowledge", help="turn development cases into past incidents"
+    )
+    history.add_argument("dataset")
+    history.add_argument("--pay", action="store_true", help="also embed them, which costs money")
     args = parser.parse_args()
 
     settings = AdminSettings()
@@ -124,6 +175,8 @@ def main() -> str | None:
         return None
     if args.command == "create-user":
         return _create_user(settings, args.email, args.role)
+    if args.command == "build-knowledge":
+        return _build_knowledge(settings, args.dataset, args.pay)
     return _import_labels(settings, args.dataset)
 
 

@@ -8,7 +8,7 @@ identifies the claim: a worker that lost its lease cannot write a late result.
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Any
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rootcause.anomaly.detectors import SustainedShift
 from rootcause.core.errors import ConflictError, NotFoundError
 from rootcause.incidents import service as incidents
-from rootcause.investigation.findings import Result
+from rootcause.investigation.findings import Result, Variant
 from rootcause.investigation.models import (
     AnomalyRecord,
     EvidenceRecord,
@@ -28,7 +28,6 @@ from rootcause.investigation.models import (
 )
 from rootcause.investigation.runbooks import approved_actions
 
-Variant = Literal["statistical", "llm_no_rag"]  # the retrieval variants arrive with Phase 8
 MAX_ATTEMPTS = 3
 
 

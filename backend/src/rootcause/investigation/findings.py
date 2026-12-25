@@ -14,11 +14,15 @@ from rootcause.anomaly.analysis import Anomaly
 FaultType = Literal["cpu", "memory", "disk", "network_delay", "packet_loss"]
 Support = Literal["strong", "moderate", "weak"]
 MAX_HYPOTHESES = 5
+# How an investigation is carried out. See "Variants" in ARCHITECTURE.md.
+Variant = Literal[
+    "statistical", "llm_no_rag", "llm_vector_rag", "llm_hybrid_rag", "llm_agentic_rag"
+]
 
 
 class Evidence(BaseModel):
     id: str = ""  # "E-07", see `number`
-    kind: Literal["metric", "topology"]
+    kind: Literal["metric", "topology", "history"]
     service: str | None
     observed_at: int | None = None  # Unix time
     summary: str

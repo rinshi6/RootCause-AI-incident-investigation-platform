@@ -33,6 +33,9 @@ PRICES = {
     "gpt-6.2-sol": _price("2.00", "0.10", "2.50", "10.00"),
     "gpt-6.3-astra": _price("8.00", "0.40", "10.00", "40.00"),
 }
+# From the model's own page on the same day, because the price list leaves embeddings out:
+# https://developers.openai.com/api/docs/models/text-embedding-3-small
+EMBEDDING_PRICE = _price("0.02", "0.02", "0.02", "0")
 
 
 @dataclass(frozen=True)

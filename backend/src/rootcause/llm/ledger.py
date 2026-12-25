@@ -23,7 +23,7 @@ class PlannedCall:
 
 @dataclass(frozen=True)
 class Receipt:
-    response_id: str
+    response_id: str | None
     usage: Usage
     cost_usd: Decimal
     duration_ms: int

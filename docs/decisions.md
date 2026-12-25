@@ -1,6 +1,6 @@
 # Architecture decisions
 
-Each entry records the choice, the reason, and what would change it. Entries 1 to 15 were **accepted** on 2026-12-24, and entries 16 to 18 on 2026-12-25 after the dataset was re-checked. Entries 19 to 22 were made while building Phase 4, entries 23 to 26 while building Phase 5, entries 27 to 31 while building Phase 6, and entries 32 to 38 while building Phase 7. These four groups are open for review.
+Each entry records the choice, the reason, and what would change it. Entries 1 to 15 were **accepted** on 2026-12-24, and entries 16 to 18 on 2026-12-25 after the dataset was re-checked. Entries 19 to 22 were made while building Phase 4, entries 23 to 26 while building Phase 5, entries 27 to 31 while building Phase 6, entries 32 to 38 while building Phase 7, and entries 39 to 44 while building Phase 8. These five groups are open for review.
 
 | # | Decision | Alternatives | Why | Reconsider when |
 |---|---|---|---|---|
@@ -42,6 +42,12 @@ Each entry records the choice, the reason, and what would change it. Entries 1 t
 | 36 | The graph ends before the human decision | Pausing the graph with an interrupt | Nothing runs after a decision, so a paused graph would only be another state to manage | A step follows an approval |
 | 37 | Progress is sent as complete snapshots | One event per change with replay | A reload or lost connection needs no special case | Progress grows beyond a few kilobytes |
 | 38 | The call graph of Online Boutique is written into the code, from its Kubernetes manifests | Learning it from traces | RE1 has no traces, and the manifests name every address | A dataset with traces is used |
+| 39 | Past incidents are generated from development cases and marked as derived, without a repair | Inventing realistic reports; leaving retrieval out | The dataset has no reports, and invented ones would be fabricated data | Real reports are available |
+| 40 | The database itself refuses validation and test cases as past incidents, with a check and a foreign key to the labels | Filtering in code | One forgotten filter would make every later result worthless, and nobody would notice | Never |
+| 41 | A past incident is evidence without a service, so it cannot support a hypothesis alone | Counting it like a measurement | "It was this service last time" must not be enough to blame it again | Never |
+| 42 | Our own BM25 in about 25 lines | `rank-bm25`, `bm25s` | The first has had no release for years, the second is made for large collections; ours is tested against a calculation by hand | The collection outgrows memory (see 12) |
+| 43 | Reranking by a pattern of symptoms without service names | A cross-encoder; asking a model to rerank | Free and repeatable; on development cases it raised NDCG@5 from 0.46 to 0.75 | Real reports have no such pattern |
+| 44 | The embedding model is a constant and not a setting | An environment variable | Vectors of different models cannot be compared, and the column has a fixed size | A second model is needed; then both must be stored |
 
 ## Technology introduced later, and the trigger
 

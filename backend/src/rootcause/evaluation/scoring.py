@@ -1,5 +1,6 @@
 """Ranking scores, and how sure we can be about them."""
 
+import math
 from collections.abc import Sequence
 from itertools import pairwise
 
@@ -22,13 +23,26 @@ def mean_reciprocal_rank(ranks: Sequence[int | None]) -> float:
     return sum(1 / rank for rank in ranks if rank is not None) / len(ranks)
 
 
-def grouped_interval(hits: Sequence[bool], groups: Sequence[str]) -> tuple[float, float]:
-    """95% bootstrap interval that draws whole groups.
+def ndcg_at(k: int, grades: Sequence[int], available: Sequence[int]) -> float:
+    """Quality of the first `k` results, relative to the best possible order.
+
+    A grade of 2 counts three times as much as a grade of 1, and early places count more.
+    """
+
+    def gain(order: Sequence[int]) -> float:
+        return sum((2**g - 1) / math.log2(place + 1) for place, g in enumerate(order[:k], 1))
+
+    best = gain(sorted(available, reverse=True))
+    return gain(grades) / best if best else 0.0
+
+
+def grouped_interval(hits: Sequence[float], groups: Sequence[str]) -> tuple[float, float]:
+    """95% bootstrap interval of the average that draws whole groups.
 
     Repetitions of one experiment succeed or fail together. Treating them as independent
     cases would make the interval far too narrow.
     """
-    by_group: dict[str, list[bool]] = {}
+    by_group: dict[str, list[float]] = {}
     for hit, group in zip(hits, groups, strict=True):
         by_group.setdefault(group, []).append(hit)
     right = np.array([sum(members) for members in by_group.values()])

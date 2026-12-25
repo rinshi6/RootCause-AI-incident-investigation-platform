@@ -104,7 +104,7 @@
 - [x] Paid trial on 5 development cases for $0.0044: the model answered 4 and one raised no alarm; no answer was rejected; same ranking as the statistics (`experiments/model-gpt-6-luna-development-20261225-112211.json`)
 - [x] After fixing the checks and the prompt: 2 development cases for $0.0017, both right, without filler suspects
 - [x] One validation case from each of the 5 experiments, once, for $0.0049: the right service is first in 4 of 5 for the model and for the statistics. On the packet loss case the model ranks it 2nd and the statistics 4th (`experiments/model-gpt-6-luna-validation-20261225-113741.json`)
-- [ ] The other 20 validation cases (about $0.02), once retrieval variants exist to compare
+- [ ] The other 20 validation cases (about $0.02), together with the retrieval variants
 - [x] CI passes on GitHub (2026-12-25)
 
 ## Known gaps
@@ -120,3 +120,15 @@
 - RE1-SS, RE1-TT and all RE2 archives have not been inspected.
 - Token counts in the cost estimate are assumptions until the first paid evaluation.
 - The table in section 6.3 of the dataset analysis, and three checks named in section 5 of the anomaly detection document, came from exploratory scripts that are not in the repository.
+
+## Phase 8
+
+- [x] No validation or test case can be inserted into the collection of past incidents, whether the code is honest about the split or not
+- [x] An incident never finds itself, checked for all 125 incidents through the real API
+- [x] Keyword search, with and without reranking, compared with a random order on development and validation cases: [docs/05-retrieval.md](docs/05-retrieval.md)
+- [ ] Vector and hybrid search compared with Recall@K, MRR and NDCG. Needs embeddings (at most $0.01)
+- [x] Three retrieval variants run with simulated embeddings, and continue without past incidents when the search fails
+- [ ] Retrieval variants compared with `llm_no_rag` and the statistics on validation cases. Needs paid calls
+- [x] 168 unit, 4 dataset and 59 integration tests pass locally
+- [x] Phase guide: [docs/learning/phase-08.md](docs/learning/phase-08.md)
+- [ ] CI passes on GitHub

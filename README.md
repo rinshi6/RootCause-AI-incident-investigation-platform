@@ -2,7 +2,7 @@
 
 Evidence-backed root cause analysis for microservice incidents. Statistics find the anomalies, a language model explains them, and every claim must cite evidence that code can check.
 
-**Status:** early development. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Investigations rank suspected services with statistics, or let a model investigate with tools and check its answer. In a first small trial, one case from each of 5 validation experiments, both named the right service first in 4 of 5. That is too few cases to compare them. First results, with their limits, are in [Statistical anomaly detection](docs/04-anomaly-detection.md).
+**Status:** early development. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Investigations rank suspected services with statistics, or let a model investigate with tools and past incidents, and check its answer. In a first small trial, one case from each of 5 validation experiments, both named the right service first in 4 of 5. That is too few cases to compare them. First results, with their limits, are in [Statistical anomaly detection](docs/04-anomaly-detection.md).
 
 ## Run it locally
 
@@ -34,7 +34,7 @@ uv run python -m rootcause           # http://127.0.0.1:8000/docs
 uv run python -m rootcause.worker    # in a second terminal
 ```
 
-An OpenAI key is optional. The default variant, `statistical`, never uses it. The variant `llm_no_rag` does, and costs at most `max_cost_usd` per investigation. With `OPENAI_API_KEY` in `.env`, `uv run python -m rootcause.llm` shows what a small test call would cost, and `--pay` makes it.
+An OpenAI key is optional. The default variant, `statistical`, never uses it. The variants that start with `llm_` do, and cost at most `max_cost_usd` per investigation. With `OPENAI_API_KEY` in `.env`, `uv run python -m rootcause.llm` shows what a small test call would cost, and `--pay` makes it.
 
 ## Checks
 
@@ -53,6 +53,7 @@ uv run pytest -m integration         # needs the containers; recreates the datab
 - [Requirements](docs/01-requirements.md)
 - [Dataset analysis and leakage controls](docs/02-dataset-analysis.md)
 - [Statistical anomaly detection: methods and results](docs/04-anomaly-detection.md)
+- [Searching past incidents: methods and results](docs/05-retrieval.md)
 - [Architecture](ARCHITECTURE.md) and [decisions](docs/decisions.md)
 - [Roadmap and cost](docs/03-roadmap.md)
 - [Learning guide](docs/learning/)
@@ -66,5 +67,6 @@ uv run python -m rootcause.processing download re1-ob
 uv run python -m rootcause.processing build
 uv run python -m rootcause.processing check
 uv run python -m rootcause.evaluation        # compare the statistical methods
-uv run python -m rootcause.evaluation.model  # model against statistics; shows the cost, --pay runs it
+uv run python -m rootcause.evaluation.model  # compare all variants; shows the cost, --pay runs it
+uv run python -m rootcause.evaluation.retrieval   # compare ways to search past incidents
 ```

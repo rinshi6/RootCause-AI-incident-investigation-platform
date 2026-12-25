@@ -15,7 +15,7 @@ from rootcause.incidents import service
 from rootcause.incidents.service import Position, Severity, Status
 from rootcause.incidents.telemetry import downsample, read_metrics
 from rootcause.investigation import service as investigations
-from rootcause.investigation.service import Variant
+from rootcause.investigation.findings import Variant
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
 

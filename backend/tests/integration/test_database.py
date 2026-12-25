@@ -40,6 +40,8 @@ def test_migrations_match_the_models(admin: AdminSettings) -> None:
         "UPDATE recommendations SET action = 'x'",
         "UPDATE investigation_evidence SET summary = 'x'",
         "DELETE FROM human_feedback",
+        "DELETE FROM historical_incidents",
+        "UPDATE document_chunks SET content = 'x'",
     ],
 )
 def test_inference_role_is_denied(settings: Settings, statement: str) -> None:

@@ -86,7 +86,7 @@ class EvidenceRecord(Row, Base):
     __tablename__ = "investigation_evidence"
     __table_args__ = (
         UniqueConstraint("investigation_id", "ref"),
-        CheckConstraint("kind IN ('metric', 'topology')", name="kind"),
+        CheckConstraint("kind IN ('metric', 'topology', 'history')", name="kind"),
     )
 
     investigation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("investigations.id"))

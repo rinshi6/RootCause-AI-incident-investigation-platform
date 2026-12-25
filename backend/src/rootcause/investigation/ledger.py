@@ -68,7 +68,7 @@ class InvestigationLedger:
     async def release(self, call_id: uuid.UUID) -> None:
         await self._finish(call_id, Decimal(0), status="rejected")
 
-    async def _finish(self, call_id: uuid.UUID, cost: Decimal, **values: str | int) -> None:
+    async def _finish(self, call_id: uuid.UUID, cost: Decimal, **values: str | int | None) -> None:
         """Works without a valid claim: the money is spent, whoever owns the work now."""
         async with self._sessions.begin() as session:
             record = await session.scalar(

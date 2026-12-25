@@ -1,4 +1,4 @@
-from sqlalchemy import CheckConstraint
+from sqlalchemy import CheckConstraint, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from rootcause.core.database import Base
@@ -10,6 +10,8 @@ class Label(Base):
     __tablename__ = "labels"
     __table_args__ = (
         CheckConstraint("split IN ('development', 'validation', 'test')", name="split"),
+        # Lets `historical_incidents` refer to a case together with its split.
+        UniqueConstraint("opaque_case_id", "split"),
         {"schema": "eval"},
     )
 

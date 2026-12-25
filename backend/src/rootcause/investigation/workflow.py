@@ -32,10 +32,12 @@ from rootcause.investigation.findings import (
     Result,
     RootCauseAnswer,
     Suspect,
+    Variant,
     check_advice,
     check_answer,
     number,
 )
+from rootcause.investigation.history import SEARCH, History
 from rootcause.investigation.runbooks import approved_actions, choose_actions
 from rootcause.investigation.tools import (
     MAX_ANOMALIES,
@@ -49,6 +51,8 @@ from rootcause.investigation.tools import (
 from rootcause.llm.client import ModelClient
 from rootcause.llm.errors import ModelError, ModelNotConfiguredError, ModelOutputError
 from rootcause.llm.ledger import Ledger
+from rootcause.retrieval.search import HistoryUnavailableError, Library
+from rootcause.retrieval.symptoms import describe_symptoms
 
 log = structlog.get_logger()
 
@@ -65,7 +69,7 @@ class State(TypedDict, total=False):
     gaps: Annotated[list[Update], operator.add]
     analysis: Update
     evidence: list[Update]
-    analyzed: int  # how much of the evidence came from the analyzers
+    analyzed: int  # how much of the evidence existed before the model started
     history: list[Update]
     calls: list[Update]
     draft: Update | None
@@ -106,10 +110,17 @@ class NoRecorder:
 @dataclass(frozen=True)
 class Context:
     case: Case
-    use_model: bool
+    variant: Variant
     model: ModelClient | None  # None when no key is configured
     ledger: Ledger
     recorder: Recorder
+    library: Library | None = None  # needed by the variants with retrieval
+
+    @property
+    def history(self) -> History:
+        if self.library is None:
+            raise HistoryUnavailableError("no past incidents are available")
+        return History(self.library, self.model, self.ledger)
 
 
 Work = Callable[[State, Context, uuid.UUID], Awaitable[Update]]
@@ -118,7 +129,7 @@ Work = Callable[[State, Context, uuid.UUID], Awaitable[Update]]
 def _step(
     name: str,
     work: Work,
-    tolerated: type[Exception] | tuple[()] = (),
+    tolerated: type[Exception] | tuple[type[Exception], ...] = (),
     otherwise: Callable[[str], Update] = lambda _: {},
 ) -> Any:
     """Record the step. A tolerated error leads to the update that `otherwise` gives."""
@@ -194,11 +205,25 @@ async def _collect(state: State, _: Context, __: uuid.UUID) -> Update:
     return update
 
 
+async def _search_history(state: State, context: Context, _: uuid.UUID) -> Update:
+    """After the analyzers, because the question is built from what they found."""
+    symptoms = describe_symptoms(_anomalies(state))
+    evidence = _evidence(state)
+    evidence += number(
+        await context.history.similar(symptoms, context.variant), start=len(evidence) + 1
+    )
+    return {"evidence": [item.model_dump() for item in evidence], "analyzed": len(evidence)}
+
+
 # --- The model's part ---
 
 
 def _toolbox(state: State, context: Context) -> Toolbox:
     return Toolbox(context.case, state["analysis"]["onset"])
+
+
+def _may_search(context: Context) -> bool:
+    return context.variant == "llm_agentic_rag"
 
 
 async def _reason(state: State, context: Context, _: uuid.UUID) -> Update:
@@ -210,9 +235,10 @@ async def _reason(state: State, context: Context, _: uuid.UUID) -> Update:
     request = prompts.root_cause_request(
         context.case,
         _evidence(state)[: state["analyzed"]],
-        _toolbox(state, context).tools,
+        (*_toolbox(state, context).tools, *([SEARCH] if _may_search(context) else [])),
         history,
         must_answer=turns >= MAX_TURNS,
+        variant=context.variant,
     )
     turn = await context.model.take_turn(request, context.ledger)
     return {
@@ -231,23 +257,35 @@ async def _use_tools(state: State, context: Context, execution: uuid.UUID) -> Up
     outputs = []
     for position, call in enumerate(state["calls"]):
         output: Update
-        found = None
+        extra: Update = {}
+        found: list[Evidence] = []
         try:
             if position >= MAX_CALLS_PER_TURN:
                 raise ToolError(f"only {MAX_CALLS_PER_TURN} calls are allowed at once")
             async with asyncio.timeout(ANALYZER_TIMEOUT_S):
-                new, extra = await asyncio.to_thread(toolbox.run, call["name"], call["arguments"])
-            found = by_source.get(new.source)
-            if found is None:
-                (found,) = number([new], start=len(evidence) + 1)
-                evidence.append(found)
-                by_source[found.source] = found
-            output = found.model_dump(include={"id", "service", "summary", "values"}) | extra
+                if _may_search(context) and call["name"] == SEARCH.name:
+                    new = await context.history.look_up(call["arguments"])
+                else:
+                    one, extra = await asyncio.to_thread(
+                        toolbox.run, call["name"], call["arguments"]
+                    )
+                    new = [one]
+            for item in new:
+                if item.source not in by_source:
+                    evidence += number([item], start=len(evidence) + 1)
+                    by_source[item.source] = evidence[-1]
+                found.append(by_source[item.source])
+            shown = [
+                item.model_dump(include={"id", "service", "summary", "values"}) for item in found
+            ]
+            output = shown[0] | extra if call["name"] != SEARCH.name else {"incidents": shown}
         except (ToolError, TimeoutError) as error:
             output = {"error": str(error) or "the tool took too long"}
-        await context.recorder.tool_called(
-            execution, call["name"], call["arguments"], found.id if found else None
-        )
+        except (ModelError, HistoryUnavailableError) as error:
+            output = {"error": "past incidents cannot be searched now; continue without them"}
+            log.warning("history_search_failed", code=error.code)
+        refs = ", ".join(item.id for item in found)
+        await context.recorder.tool_called(execution, call["name"], call["arguments"], refs or None)
         outputs.append(
             {
                 "type": "function_call_output",
@@ -342,7 +380,13 @@ async def _advise_by_rule(state: State, _: Context, __: uuid.UUID) -> Update:
 def _after_collect(state: State, runtime: Runtime[Context]) -> str:
     if state.get("abstain_reason"):
         return END
-    return "root_cause" if runtime.context.use_model else "statistics"
+    match runtime.context.variant:
+        case "statistical":
+            return "statistics"
+        case "llm_vector_rag" | "llm_hybrid_rag":
+            return "history"
+        case _:
+            return "root_cause"
 
 
 def _after_root_cause(state: State) -> str:
@@ -380,6 +424,9 @@ def build_workflow(checkpointer: BaseCheckpointSaver[Any] | None = None) -> Work
             "dependencies", _analyze_dependencies, Exception, gap("dependencies")
         ),
         "collect": _step("collect", _collect),
+        "history": _step(
+            "history", _search_history, (ModelError, HistoryUnavailableError), gap("history")
+        ),
         "root_cause": _step("root_cause", _reason, ModelError, fall_back),
         "tools": _step("tools", _use_tools),
         "verify": _step("verify", _verify),
@@ -391,7 +438,10 @@ def build_workflow(checkpointer: BaseCheckpointSaver[Any] | None = None) -> Work
     graph.add_edge(START, "metrics")
     graph.add_edge(START, "dependencies")
     graph.add_edge(["metrics", "dependencies"], "collect")
-    graph.add_conditional_edges("collect", _after_collect, ["root_cause", "statistics", END])
+    graph.add_conditional_edges(
+        "collect", _after_collect, ["history", "root_cause", "statistics", END]
+    )
+    graph.add_edge("history", "root_cause")
     graph.add_conditional_edges("root_cause", _after_root_cause, ["tools", "verify", "statistics"])
     graph.add_edge("tools", "root_cause")
     graph.add_conditional_edges(

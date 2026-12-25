@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import psycopg
 import structlog
@@ -26,7 +26,7 @@ from rootcause.core.logging import configure_logging
 from rootcause.incidents import service as incidents
 from rootcause.incidents.telemetry import read_metrics
 from rootcause.investigation import service
-from rootcause.investigation.findings import Result
+from rootcause.investigation.findings import Result, Variant
 from rootcause.investigation.ledger import InvestigationLedger
 from rootcause.investigation.models import Investigation
 from rootcause.investigation.recorder import DatabaseRecorder, open_checkpointer
@@ -34,6 +34,7 @@ from rootcause.investigation.tools import Case
 from rootcause.investigation.workflow import Context, Workflow, build_workflow, run_workflow
 from rootcause.llm.client import ModelClient, create_model_client
 from rootcause.llm.errors import ModelNotConfiguredError
+from rootcause.retrieval.library import DatabaseLibrary
 
 log = structlog.get_logger()
 LEASE = timedelta(seconds=60)
@@ -82,10 +83,11 @@ async def investigate(tools: Tools, claim: Investigation) -> Findings:
     frame = await asyncio.to_thread(read_metrics, tools.processed_dir, file, claim.observed_until)
     context = Context(
         case=Case(incident.title, frame, tuple(services), tuple(calls)),
-        use_model=claim.variant != "statistical",
+        variant=cast(Variant, claim.variant),  # the API accepts nothing else
         model=tools.model,
         ledger=InvestigationLedger(tools.sessions, claim),
         recorder=DatabaseRecorder(tools.sessions, claim),
+        library=DatabaseLibrary(tools.sessions, incident.project_id, incident.opaque_case_id),
     )
     result = await run_workflow(tools.workflow, context, thread=str(claim.id))
     telemetry = {

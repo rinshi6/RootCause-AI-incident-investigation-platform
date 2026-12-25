@@ -17,6 +17,7 @@ from typing import Any, Literal
 
 import structlog
 from openai import APIConnectionError, APIStatusError, AsyncOpenAI, pydantic_function_tool
+from openai.types import CreateEmbeddingResponse
 from openai.types.responses import Response
 from pydantic import BaseModel, ValidationError
 
@@ -29,7 +30,7 @@ from rootcause.llm.errors import (
     ModelUnavailableError,
 )
 from rootcause.llm.ledger import Ledger, PlannedCall, Receipt
-from rootcause.llm.pricing import PRICES, Usage, cost, highest_cost
+from rootcause.llm.pricing import EMBEDDING_PRICE, PRICES, Price, Usage, cost, highest_cost
 
 log = structlog.get_logger()
 Effort = Literal["none", "low", "medium", "high"]
@@ -38,6 +39,11 @@ MAX_ATTEMPTS = 4
 DEADLINE_S = 180.0  # for all attempts of one call together
 FAILURES_TO_OPEN = 3
 OPEN_S = 60.0
+
+# Not a setting: the database column has this size, and vectors of two models cannot be
+# compared. A change needs a migration and new vectors for everything that is stored.
+EMBEDDING_MODEL = "text-embedding-3-small"
+EMBEDDING_SIZE = 1536
 
 # These arrive as 429, like a rate limit, but waiting does not fix them.
 _BILLING_CODES = {
@@ -111,6 +117,10 @@ class ModelRequest[T: BaseModel]:
         return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:12]
 
 
+# Makes one attempt. Returns the response, its usage if known, and its ID.
+type Send[R] = Callable[[], Awaitable[tuple[R, Usage | None, str | None]]]
+
+
 class ModelClient:
     """Keep one per process, because it remembers whether the provider is failing."""
 
@@ -142,10 +152,41 @@ class ModelClient:
         return turn.answer
 
     async def take_turn[T: BaseModel](self, request: ModelRequest[T], ledger: Ledger) -> Turn[T]:
+        payload = self._payload(request)
+
+        async def send() -> tuple[Response, Usage | None, str | None]:
+            response: Response = await self._api.responses.create(**payload)
+            return response, _usage(response), response.id
+
+        response = await self._guarded(self.max_cost(request), self._price, send, ledger)
+        return _read_turn(response, request)
+
+    async def embed(self, texts: Sequence[str], step: str, ledger: Ledger) -> list[list[float]]:
+        """One vector of length 1 per text, in the same order."""
+        size = sum(len(text.encode()) for text in texts)
+        most = highest_cost(EMBEDDING_PRICE, size, 0)
+        planned = PlannedCall(step, EMBEDDING_MODEL, "none", most)
+
+        async def send() -> tuple[CreateEmbeddingResponse, Usage | None, str | None]:
+            response = await self._api.embeddings.create(
+                model=EMBEDDING_MODEL, input=list(texts), encoding_format="float"
+            )
+            usage = Usage(response.usage.prompt_tokens, 0, 0, 0, 0)
+            return response, usage, response._request_id  # documented, despite its name
+
+        response = await self._guarded(planned, EMBEDDING_PRICE, send, ledger)
+        vectors = [item.embedding for item in sorted(response.data, key=lambda item: item.index)]
+        if [len(vector) for vector in vectors] != [EMBEDDING_SIZE] * len(texts):
+            raise ModelOutputError("the embeddings do not fit the texts")
+        return vectors
+
+    async def _guarded[R](
+        self, planned: PlannedCall, price: Price, send: Send[R], ledger: Ledger
+    ) -> R:
         if self._clock() < self._open_until:
             raise ModelUnavailableError("the model failed repeatedly; waiting before a new try")
         try:
-            response = await self._call(request, ledger)
+            response = await self._call(planned, price, send, ledger)
         except ModelUnavailableError:
             self._failures += 1
             if self._failures >= FAILURES_TO_OPEN:
@@ -154,7 +195,7 @@ class ModelClient:
                 log.error("model_circuit_opened", seconds=OPEN_S)
             raise
         self._failures = 0
-        return _read_turn(response, request)
+        return response
 
     def _payload(self, request: ModelRequest[Any]) -> dict[str, Any]:
         payload = {
@@ -185,8 +226,9 @@ class ModelClient:
         most = highest_cost(self._price, size, request.max_output_tokens)
         return PlannedCall(request.step, self._model, request.prompt_version, most)
 
-    async def _call(self, request: ModelRequest[Any], ledger: Ledger) -> Response:
-        payload, planned = self._payload(request), self.max_cost(request)
+    async def _call[R](
+        self, planned: PlannedCall, price: Price, send: Send[R], ledger: Ledger
+    ) -> R:
         deadline = self._clock() + DEADLINE_S
         problem = ""
         for attempt in range(1, MAX_ATTEMPTS + 1):
@@ -194,7 +236,7 @@ class ModelClient:
             started = self._clock()
             hint = None
             try:
-                response: Response = await self._api.responses.create(**payload)
+                response, usage, response_id = await send()
             except APIStatusError as error:
                 problem = f"{error.status_code} {error.code} (request {error.request_id})"
                 # Turned away before any work. After other server errors we cannot know.
@@ -206,33 +248,33 @@ class ModelClient:
             except APIConnectionError as error:  # includes timeouts
                 problem = type(error).__name__
             else:
-                await self._settle(ledger, call_id, response, started)
+                if usage is None:
+                    log.warning("model_usage_missing", response_id=response_id)
+                    return response  # the reservation stays
+                duration_ms = round((self._clock() - started) * 1000)
+                receipt = Receipt(response_id, usage, cost(price, usage), duration_ms)
+                await ledger.settle(call_id, receipt)
                 return response
 
             # Between half and all of 1, 2, 4 seconds, so that clients spread out.
             delay = hint if hint is not None else 2 ** (attempt - 1) * random.uniform(0.5, 1)  # noqa: S311
-            log.warning("model_attempt_failed", step=request.step, attempt=attempt, problem=problem)
+            log.warning("model_attempt_failed", step=planned.step, attempt=attempt, problem=problem)
             if attempt == MAX_ATTEMPTS or self._clock() + delay >= deadline:
                 break
             await self._sleep(delay)
         raise ModelUnavailableError(f"OpenAI did not answer, last problem: {problem}")
 
-    async def _settle(
-        self, ledger: Ledger, call_id: Any, response: Response, started: float
-    ) -> None:
-        if response.usage is None:
-            log.warning("model_usage_missing", response_id=response.id)
-            return  # the reservation stays
-        usage = Usage(
-            input_tokens=response.usage.input_tokens,
-            cached_tokens=response.usage.input_tokens_details.cached_tokens,
-            cache_write_tokens=response.usage.input_tokens_details.cache_write_tokens,
-            output_tokens=response.usage.output_tokens,
-            reasoning_tokens=response.usage.output_tokens_details.reasoning_tokens,
-        )
-        duration_ms = round((self._clock() - started) * 1000)
-        receipt = Receipt(response.id, usage, cost(self._price, usage), duration_ms)
-        await ledger.settle(call_id, receipt)
+
+def _usage(response: Response) -> Usage | None:
+    if response.usage is None:
+        return None
+    return Usage(
+        input_tokens=response.usage.input_tokens,
+        cached_tokens=response.usage.input_tokens_details.cached_tokens,
+        cache_write_tokens=response.usage.input_tokens_details.cache_write_tokens,
+        output_tokens=response.usage.output_tokens,
+        reasoning_tokens=response.usage.output_tokens_details.reasoning_tokens,
+    )
 
 
 def _worth_retrying(error: APIStatusError) -> bool:

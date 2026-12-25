@@ -1,0 +1,49 @@
+{
+ "split": "validation",
+ "k": 5,
+ "cases": 25,
+ "queries": 25,
+ "past_incidents": 45,
+ "embedding_model": null,
+ "cost_usd": "0",
+ "dataset": "re1-ob",
+ "code_sha256": "27e511eb23ec2c948ad792bfbdb1d816f5b7c441628361c749fee437723ee505",
+ "manifest_sha256": "eb8fc1430f49e7d24710ef55de4a14cc32fa8629008d057dea796a09d1be415f",
+ "git_commit": "e5ddbf9d4f9dbb241b283fefec96689e183b2edc",
+ "uncommitted_changes": true,
+ "results": {
+  "random": {
+   "precision": 0.40088000000000007,
+   "recall": 0.1113309649122807,
+   "mrr": 0.6083248984348983,
+   "mrr_same_fault": 0.40858667575473845,
+   "ndcg": 0.26770569780189546,
+   "ndcg_interval": [
+    0.22565582301672926,
+    0.2952276509585195
+   ]
+  },
+  "keyword": {
+   "precision": 0.7360000000000001,
+   "recall": 0.20974561403508774,
+   "mrr": 0.84,
+   "mrr_same_fault": 0.35063492063492063,
+   "ndcg": 0.43230316818010855,
+   "ndcg_interval": [
+    0.27756187552837547,
+    0.6541050357484725
+   ]
+  },
+  "keyword_reranked": {
+   "precision": 0.8640000000000001,
+   "recall": 0.24621929824561403,
+   "mrr": 0.86,
+   "mrr_same_fault": 0.6133333333333334,
+   "ndcg": 0.6752821326441258,
+   "ndcg_interval": [
+    0.4490816157326819,
+    0.90148264955557
+   ]
+  }
+ }
+}

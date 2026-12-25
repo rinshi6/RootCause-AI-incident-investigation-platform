@@ -1,11 +1,16 @@
 """A stand-in for OpenAI's server. The real SDK talks to it, and nothing leaves the process."""
 
 import json
+import math
+import zlib
 from collections.abc import Callable
 from typing import Any
 
 import httpx2
 from openai import AsyncOpenAI
+
+from rootcause.llm.client import EMBEDDING_MODEL, EMBEDDING_SIZE
+from rootcause.retrieval.ranking import words
 
 Reply = httpx2.Response | Exception
 
@@ -70,20 +75,46 @@ def failure(status: int, code: str = "", **headers: str) -> httpx2.Response:
     return httpx2.Response(status, json={"error": error}, headers=names)
 
 
+def fake_vector(text: str) -> list[float]:
+    """Texts that share words get similar vectors. It knows nothing about meaning."""
+    vector = [0.0] * EMBEDDING_SIZE
+    for word in words(text):
+        vector[zlib.crc32(word.encode()) % EMBEDDING_SIZE] += 1.0
+    length = math.hypot(*vector) or 1.0
+    return [value / length for value in vector]
+
+
+def embeddings(texts: list[str]) -> httpx2.Response:
+    """In reverse order, because only `index` says which vector belongs to which text."""
+    data = [
+        {"object": "embedding", "index": position, "embedding": fake_vector(text)}
+        for position, text in enumerate(texts)
+    ]
+    usage = {"prompt_tokens": 50 * len(texts), "total_tokens": 50 * len(texts)}
+    body = {"object": "list", "data": data[::-1], "model": EMBEDDING_MODEL, "usage": usage}
+    return httpx2.Response(200, json=body, headers={"x-request-id": "req_1"})
+
+
 class FakeOpenAI:
     """Gives the replies in order and remembers the requests."""
 
     def __init__(self, *replies: Reply | Callable[[], Reply]) -> None:
         self.replies = list(replies)
         self.requests: list[dict[str, Any]] = []
+        self.embedded: list[str] = []
+        self.embedding_failure: httpx2.Response | None = None
         self.api = AsyncOpenAI(
             api_key="not-a-real-key",
             http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(self._answer)),
         )
 
     def _answer(self, request: httpx2.Request) -> httpx2.Response:
+        content = json.loads(request.content)
+        if request.url.path == "/v1/embeddings":
+            self.embedded += content["input"]
+            return self.embedding_failure or embeddings(content["input"])
         assert request.url.path == "/v1/responses"
-        self.requests.append(json.loads(request.content))
+        self.requests.append(content)
         reply = self.replies.pop(0)
         if callable(reply) and not isinstance(reply, httpx2.Response):
             reply = reply()
