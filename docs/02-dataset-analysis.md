@@ -1,6 +1,6 @@
 # RCAEval dataset analysis
 
-**How this was verified.** Dataset metadata comes from the [Zenodo record](https://zenodo.org/records/14590730), read through its API on 2026-12-24. RE1-OB and RE3-OB were downloaded, their MD5 checksums matched, and their contents were inspected. RE1-SS, RE1-TT and every RE2 archive were **not** inspected; statements about them come from the authors' documentation. Collection methods come from the [paper](https://arxiv.org/abs/2412.17015).
+**How this was verified.** Dataset metadata comes from the [Zenodo record](https://zenodo.org/records/14590730), read through its API on 2026-12-24. RE1-OB and RE3-OB were downloaded, their MD5 checksums matched, and their contents were inspected. RE1-SS, RE1-TT and every RE2 archive were **not** inspected; statements about them come from the authors' documentation. Collection methods come from the [paper](https://arxiv.org/abs/2412.17015). On the same day the main figures for the two inspected archives were recomputed with new scripts. The reference score in section 8 changed, section 3 now covers all 30 cases, and section 6.3 is new. The count of constant columns in section 5 was not rechecked.
 
 ## 1. What it contains
 
@@ -22,7 +22,9 @@ The archives total 5.2 GB and expand to roughly 38 GB, according to the authors.
 
 **Licence.** Zenodo states CC BY 4.0 and the GitHub repository states MIT. We follow the stricter one: attribute the authors, and do not commit the data.
 
-**Where the sources disagree.** Zenodo describes logs and traces for all of RE2 and RE3, and faults F1 to F5 for all of RE3. The GitHub README says the Sock Shop archives have no traces, and that RE3-SS and RE3-TT cover only F1 to F4. The table follows the README; confirm it when those archives are first used.
+**Where the sources disagree.** Zenodo describes logs and traces for all of RE2 and RE3, and faults F1 to F5 for all of RE3. The GitHub README says the Sock Shop archives have no traces, and that RE3-SS and RE3-TT cover only F1 to F4. The table follows the README, and the authors' [Hugging Face card](https://huggingface.co/datasets/phamquiluan/RCAEval) agrees that Sock Shop has no traces and that F5 appears only in RE3-OB. The card also says that one RE2-TT case has no logs.
+
+**A smaller copy exists.** The Hugging Face copy holds the same cases as Parquet (3.4 GB) and can be fetched one case at a time. We keep Zenodo for RE1 and RE3-OB because it publishes checksums, and should consider Hugging Face for RE2. Its folder names and its `cases.parquet` index contain the labels, so the same controls apply.
 
 ## 2. RE1-OB: files and columns
 
@@ -60,22 +62,22 @@ There are 30 cases, all with 720 s before and 720 s after injection.
 
 | File | Content |
 |---|---|
-| `metrics.csv` | Raw metrics, one row per second (394 columns in the cases opened) |
-| `simple_metrics.csv` | Reduced metrics in the RE1 style (70 columns in the cases opened), including `_diskio` |
+| `metrics.csv` | Raw metrics, one row per second (389 to 522 columns) |
+| `simple_metrics.csv` | Reduced metrics in the RE1 style (69 to 102 columns), including `_diskio` |
 | `logs.csv` | `time`, `timestamp`, `container_name`, `message`, `pod_name`, `node_name` |
 | `traces.csv` | `time`, `traceID`, `spanID`, `serviceName`, `methodName`, `operationName`, `startTimeMillis`, `startTime`, `duration`, `statusCode`, `parentSpanID` |
 | `inject_time.txt` | Unix seconds. **Label: never expose** |
 | `metrics.png`, `metrics_postprocess.log` | Authors' artifacts. **Do not import** |
 
-Two cases were opened in detail. Each had 65,000 to 71,000 log lines and 149,000 to 165,000 spans.
+Each case has 62,000 to 78,000 log lines and 117,000 to 168,000 spans.
 
-**Three time units.** Metrics use seconds, logs use nanoseconds, spans use microseconds (`startTime`) and milliseconds (`startTimeMillis`). The `time` column in logs and traces is only `HH:MM`, so ignore it. In the case where alignment was checked, all sources covered the same ±720 s window.
+**Three time units.** Metrics use seconds, logs use nanoseconds, spans use microseconds (`startTime`) and milliseconds (`startTimeMillis`). The `time` column in logs and traces is only `HH:MM`, so ignore it. In all 30 cases the sources cover the same ±720 s window.
 
-**Status codes are mixed.** `statusCode` contains gRPC codes (0, 4, 9, 12, 13, 14) and also HTTP-like values (400). It is empty on root spans.
+**Status codes are mixed.** `statusCode` contains gRPC codes (0, 2, 4, 9, 12, 13, 14) and also HTTP-like values (400). It is empty on root spans.
 
-**Traces have blind spots.** `adservice`, `cartservice`, `shippingservice` and `redis` never appear as `serviceName` in the cases opened. They are visible only as the *callee* in the caller's `operationName`, for example `hipstershop.AdService/GetAds`. A dependency graph built only from parent and child spans would omit them, including two services that are root causes in RE3-OB.
+**Traces have blind spots.** `adservice`, `cartservice`, `shippingservice` and `redis` never appear as `serviceName` in any of the 30 cases. They are visible only as the *callee* in the caller's `operationName`, for example `hipstershop.AdService/GetAds`. A dependency graph built only from parent and child spans would omit them, including two services that are root causes in RE3-OB.
 
-Edges found when both methods are combined (one case):
+Edges found when both methods are combined (identical in all 30 cases):
 
 ```mermaid
 flowchart LR
@@ -124,6 +126,7 @@ RE1 has no traces, so it uses this graph as static configuration.
 | Stray `frontend-check_mem` | `cartservice_disk/3` | Service allowlist |
 | Two naming schemes | All cases | Canonical metric names |
 | Constant columns | Median of 3 per case | Skip in scoring; guard against division by zero |
+| `_error` columns come and go with the fault type | Never present for adservice in cpu and mem cases, but in 92% of disk cases | Drop from the RE1 schema (section 6.3). The scores in section 8 were identical without them |
 
 ## 6. Ground-truth leakage
 
@@ -150,7 +153,22 @@ In **30 of 30** cases, the root-cause service is the only one whose logs show a 
 
 In real operations a recent deployment is excellent evidence, so the signal is legitimate. In this benchmark it is an artifact. Therefore RE3 results are always reported twice: with pod identity masked (the headline result) and with it visible.
 
-### 6.3 Controls
+### 6.3 A fixed schema is not enough for RE1-OB
+
+The first design assumed that shared column names, a short window and shifted dates would be enough. A random forest was tested on cases already converted to shared names. It saw only which columns exist, or values from 300 to 60 s **before** injection, when no fault is active. Folds were either random, or grouped so that a (service, fault) pair is never on both sides, as in our split. Chance is 0.20.
+
+| Input | Fault, random | Fault, grouped | Service, random | Service, grouped |
+|---|---:|---:|---:|---:|
+| Which columns exist | 0.57 | 0.55 | 0.20 | 0.04 |
+| Pre-fault metric levels, no `_error` columns | 0.86 | 0.70 | 0.58 | 0.18 |
+| Pre-fault metrics, standardized per case | 0.68 | 0.61 | 0.33 | 0.22 |
+
+- **The service label is safe, but only because we split by pair.** With a random split, pre-fault levels predict the service far above chance.
+- **The fault type cannot be fully protected.** The cpu and mem cases were recorded in May 2023 and the others from August to December, on a system that behaved differently. Median pre-fault latency differs between the two groups by a factor of roughly 15 to 40.
+
+So RE1 results are judged on the **service**. Fault-type accuracy may be shown only with this warning.
+
+### 6.4 Controls
 
 | Leak | Control |
 |---|---|
@@ -158,14 +176,16 @@ In real operations a recent deployment is excellent evidence, so the signal is l
 | Labels in the database | Separate `eval` schema; the inference role has no access to it |
 | Start time | Shift every case to a synthetic start date |
 | Row count, midpoint injection | Cut one canonical window: 480 s long, with onset at a seeded random point 180 to 300 s in |
-| Column names | One fixed schema for all cases; import statistics are not shown to the model |
+| Column names | One fixed schema for all cases, without `_error` columns in RE1; import statistics are not shown to the model |
+| Metric levels that identify the recording period | Evidence gives changes relative to the same incident's baseline, not absolute levels; fault type is not a headline result in RE1 |
+| `root_cause.txt`, which the authors say is in 8 RE3-SS cases | Import only an allowlist of file names |
 | Pod and node names | Mask by default |
 | Retrieved incidents | Knowledge base holds development cases only, enforced by a database constraint and a test |
 | Model may have seen RCAEval in training | Never mention the dataset name in prompts; state the risk in results |
 
-**Regression test:** rerun the metadata classifier on the processed data in CI. Its accuracy must be consistent with chance.
+**Regression test:** in CI, try to predict the **service** from metadata and from pre-fault values of the processed data, with folds grouped by pair. Accuracy must be consistent with chance. Report the same test for fault type without requiring it to pass, because section 6.3 shows that it cannot.
 
-**Cost of the window:** cutting cpu and mem cases from 4,201 s to 480 s hides slow memory growth. An ablation with full windows will measure how much that matters.
+**Cost of the window:** cutting cpu and mem cases from 4,201 s to 480 s hides slow memory growth. A first check (section 8) suggests that the cost is small with a robust method. Phase 5 repeats it as a proper ablation.
 
 ## 7. Splits
 
@@ -185,22 +205,38 @@ Every service and every fault appears equally often in each split, so class freq
 
 ## 8. First reference score
 
-An exploratory check to learn how hard the task is. For each metric, take the largest deviation after injection, scaled by its spread before injection. Then rank services by their highest-scoring metric.
+An exploratory check to learn how hard the task is. **Method, in full:** keep the 11 application services; forward-fill gaps; for each metric, subtract the pre-injection center from every post-injection value, take the largest absolute result and divide it by the pre-injection spread; skip metrics whose spread is zero; score each service by its highest metric. The z-score uses mean and standard deviation, the other method median and interquartile range (IQR). The **true injection time is given**.
 
-All 125 RE1-OB cases, raw windows, **true injection time given**:
+| Data | Method | AC@1 | AC@3 | AC@5 | MRR |
+|---|---|---:|---:|---:|---:|
+| Raw windows, all columns, 125 cases | Z-score | 0.680 | 0.912 | 0.984 | 0.804 |
+| | Median and IQR | 0.720 | 0.888 | 0.960 | 0.818 |
+| Raw windows, one latency column, 125 cases | Z-score | 0.528 | 0.840 | 0.976 | 0.700 |
+| | Median and IQR | 0.672 | 0.880 | 0.952 | 0.790 |
+| Canonical 480 s windows, one latency column, 75 development and validation cases | Z-score | 0.573 | 0.880 | 0.987 | 0.739 |
+| | Median and IQR | 0.653 | 0.867 | 0.920 | 0.774 |
 
-| Method | AC@1 | AC@3 | AC@5 | MRR |
-|---|---:|---:|---:|---:|
-| Z-score | 0.744 | 0.904 | 0.976 | 0.836 |
-| Median and IQR | 0.728 | 0.888 | 0.944 | 0.823 |
+*Correction, 2026-12-24:* an earlier version of this table gave z-score AC@1 as 0.744. Its script was not kept and the figure could not be reproduced, so it has been replaced.
 
-By fault, z-score AC@1 is 1.00 for delay, 0.96 for mem, 0.72 for cpu, 0.68 for disk and **0.36 for loss**.
+**Outside reference:** the RCAEval authors [report](https://github.com/phamquiluan/RCAEval/blob/main/docs/AGENTS.md) AC@1 0.74, AC@3 0.93 and AC@5 0.98 for their BARO method on RE1-OB, also with the injection time given.
 
 What this means for the design:
 
-1. **The bar is high.** A few lines of statistics are right about three times in four. The LLM must justify its cost against that.
-2. **Packet loss is where there is room to improve,** followed by disk and cpu.
-3. **These numbers are optimistic.** They use the true injection time, which a real system lacks. Phase 5 reports "onset given" and "onset detected" separately.
-4. **50 test cases give wide intervals.** At 0.744, the 95% interval is about 0.61 to 0.84, and with 125 cases about 0.66 to 0.81. Variants must be compared case by case (paired bootstrap or McNemar's test), and a gap of a few points is not a finding.
+1. **The bar is high.** Simple statistics are right about two times in three on the data our system will see. The LLM must justify its cost against that.
+2. **Prefer median and IQR.** Merging to one latency column cuts the z-score on delay faults from 1.00 to 0.36, and IQR only from 0.88 to 0.64. Phase 3 should compare ways of merging `latency-50` and `latency-90` on development cases.
+3. **The short window costs little with IQR.** On the same 75 cases, AC@1 is 0.693 with raw windows and 0.653 with canonical ones, a difference of three cases. The z-score on memory faults drops much more, from 0.80 to 0.47.
+4. **Packet loss is where there is most room to improve.** AC@1 is 0.36 to 0.44 on raw data.
+5. **These numbers are optimistic.** They use the true injection time, which a real system lacks. Phase 5 reports "onset given" and "onset detected" separately.
+6. **50 test cases give wide intervals.** At 0.72, the 95% interval is about 0.58 to 0.83, and with 125 cases about 0.64 to 0.79. Variants must be compared case by case (paired bootstrap or McNemar's test), and a gap of a few points is not a finding.
 
 The paper reports results only for Train Ticket in RE2, where its best method (Multi-source BARO) averages AC@1 of 0.69. That is a different system and dataset, so it is not comparable with the table above.
+
+## 9. Related tools from the RCAEval authors
+
+In October 2026 RCAEval added tooling that overlaps with this project: a blind export of the cases, a scorer, and a reference LLM agent. We should say so openly, and use it:
+
+- **BARO is our external baseline,** and the RCAEval scorer is a cross-check on our own AC@k code.
+- **The blind export does not replace our controls.** It hides case names, but it keeps the original timestamps and gives the agent the injection time. In RE1-OB the start time alone predicts the service (section 6.1).
+- **An LLM can beat the statistics where they are weak.** On 10 RE2-OB cases the authors report AC@1 of 1.00 for their agent and 0.00 for BARO. Ten cases is a very small sample.
+
+What this project adds is the product around the ranking: checked citations, abstention, history retrieval, human review, cost limits, and stricter leakage controls.

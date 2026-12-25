@@ -27,9 +27,9 @@ A phase is complete when every item is demonstrated, not just written.
 |---|---|
 | 1. Design | Documents reviewed; open questions answered; decisions approved |
 | 2. Setup | A fresh clone starts with documented commands; PostgreSQL (with `vector`) and Redis are healthy; lint, type check and one test pass in CI; the repository contains no secrets |
-| 3. Data | A corrupted archive is rejected; all 125 cases convert or have a recorded reason; re-running gives identical hashes; no service, fault or path name from the labels appears in case IDs or metadata; the metadata classifier performs at chance |
+| 3. Data | A corrupted archive is rejected; all 125 cases convert or have a recorded reason; re-running gives identical hashes; no service, fault or path name from the labels appears in case IDs or metadata; the service cannot be predicted from metadata or pre-fault values better than chance, with folds grouped by pair |
 | 4. Backend | Migrations run up and down; a duplicate `Idempotency-Key` creates one investigation; roles are enforced; the inference role is denied access to `eval`; a killed worker's job is resumed |
-| 5. Statistics | All seven requested methods implemented and compared on validation data; "onset given" and "onset detected" reported separately; AC@k and MRR verified against hand-calculated examples |
+| 5. Statistics | All seven requested methods implemented and compared on validation data; "onset given" and "onset detected" reported separately; AC@k and MRR verified against hand-calculated examples and the RCAEval scorer; BARO included as an external baseline |
 | 6. OpenAI | Structured output is validated; retries tested with simulated 429 and 5xx; an investigation cannot exceed its limit in tests; every call's tokens and cost are stored; CI makes no paid calls |
 | 7. Workflow | A full investigation completes; it resumes after a crash; a failed analyzer yields a partial report; the verifier rejects a planted false citation and a planted wrong number; a prompt-injection test case changes nothing |
 | 8. Retrieval | No validation or test case can be inserted into the knowledge base; vector, BM25 and hybrid compared with Recall@K, MRR and NDCG on the proxy labels |
@@ -57,6 +57,8 @@ A phase is complete when every item is demonstrated, not just written.
 - Root cause loop: 6 turns, starting at 7,000 input tokens and growing by 1,500 per turn, for 64,500 in total. Output is 1,500 tokens per turn including reasoning, for 9,000 in total.
 - Remediation and report: 8,000 input and 2,500 output.
 - Total: **72,500 input and 11,500 output**, with no cache savings counted.
+
+**Effect of caching.** On these models, tokens written to the prompt cache cost 1.25 times the input price, and tokens read from it cost the cached price ([guide](https://developers.openai.com/api/docs/guides/prompt-caching)). If every turn reuses the turns before it, one Luna investigation falls from $0.013 to about $0.009. If nothing is ever reused but everything is written, it rises to about $0.015. The table counts neither, and the reserve below covers both.
 
 | Model | One investigation | If tokens are double | Full evaluation (550 runs) |
 |---|---:|---:|---:|

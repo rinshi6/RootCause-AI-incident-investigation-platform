@@ -1,11 +1,11 @@
 # Architecture decisions
 
-Each entry records the choice, the reason, and what would change it. All were **accepted** on 2026-12-24.
+Each entry records the choice, the reason, and what would change it. Entries 1 to 15 were **accepted** on 2026-12-24. Entries 16 to 18 are **proposed**, following the re-check of the dataset on the same day.
 
 | # | Decision | Alternatives | Why | Reconsider when |
 |---|---|---|---|---|
 | 1 | Modular monolith | Microservices | One developer and no scaling need; boundaries are enforced by import rules | A module needs separate scaling or ownership |
-| 2 | Deterministic analysis, with an LLM only for reasoning, remediation and summary | An LLM agent per task | Statistics are cheaper, repeatable and testable, and already reach AC@1 0.744 in the first check | Ablations show that another LLM step improves ranking |
+| 2 | Deterministic analysis, with an LLM only for reasoning, remediation and summary | An LLM agent per task | Statistics are cheaper, repeatable and testable, and already reach AC@1 of about 0.7 in the first check | Ablations show that another LLM step improves ranking |
 | 3 | Split by (service, fault) pair, with RE1-SS as external test | Random split | Random splits place repetitions of one experiment on both sides | More independent data is available |
 | 4 | Labels in a separate schema with separate credentials | Naming conventions | A permission error is stronger than a promise | Never |
 | 5 | Canonical 480 s windows with random onset | Raw windows | Raw length and midpoint reveal the fault family and the onset | The ablation shows a major loss on memory faults |
@@ -19,6 +19,9 @@ Each entry records the choice, the reason, and what would change it. All were **
 | 13 | Python 3.12 | 3.13, 3.14 | Requested, and allowed by every planned package | A required package drops it |
 | 14 | Pandas and Parquet first, Spark in Phase 11 | Spark from the start | RE1-OB is 31 MB; Spark would add startup time and memory use for no gain | Processing exceeds one machine's memory |
 | 15 | Docker Engine inside WSL for local development | Docker Desktop | Lower memory use and no Windows administrator prompt; the Compose file is the same | The computer gets more RAM, or a graphical tool is wanted |
+| 16 | *Proposed:* judge RE1 on the root-cause service only; show fault type with a warning | Report both as headline results | The recording period reveals the fault type even before the fault starts (dataset analysis, 6.3) | Fault types are tested on data recorded in one period |
+| 17 | *Proposed:* no `_error` columns in the RE1 schema, and evidence expressed relative to each incident's own baseline | Keep all columns and absolute values | Both reveal the recording period; removing `_error` did not change the first scores | RE2 and RE3 use their own schema, checked in the same way |
+| 18 | *Proposed:* use BARO as the external baseline and the RCAEval scorer as a cross-check | Only our own statistics | A published method and an independent scorer make our results easier to trust | Not expected |
 
 ## Technology introduced later, and the trigger
 

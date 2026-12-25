@@ -1,6 +1,6 @@
 # Architecture
 
-Status: Phase 1 design. Nothing here is implemented yet. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
+Status: Phase 1 design. Only the health endpoint, settings and logging exist so far. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
 
 ## 1. Principles
 
@@ -172,6 +172,20 @@ History retrieval runs *after* the analyzers because its query is built from wha
 
 **In interviews, call this a workflow with one agentic step.** That is accurate, and explaining why it is not nine chatting agents is a stronger answer than claiming that it is.
 
+### Variants compared in the evaluation
+
+All variants receive the same incidents and the same statistical evidence, so a difference comes from the variant itself.
+
+| Variant | Model | History retrieval |
+|---|---|---|
+| `statistical` | None | None |
+| `llm_no_rag` | Yes | None; the search tool is removed |
+| `llm_vector_rag` | Yes | Vector search, once, before reasoning |
+| `llm_hybrid_rag` (default) | Yes | Vector and BM25 with rank fusion and reranking, once, before reasoning |
+| `llm_agentic_rag` | Yes | The model decides when to search, and with which query |
+
+`search_similar_incidents` is therefore offered to the model only in `llm_agentic_rag`.
+
 ## 4. Low-level design
 
 ### State and evidence
@@ -261,7 +275,7 @@ class Retriever(Protocol):
 | `get_service_dependencies` | Callers and callees |
 | `get_service_logs` | Log templates with counts and up to 5 samples |
 | `get_distributed_traces` | Span statistics and up to 3 example traces |
-| `search_similar_incidents` | Permitted historical incidents |
+| `search_similar_incidents` | Permitted historical incidents (`llm_agentic_rag` only) |
 | `retrieve_runbooks` | Approved runbooks |
 
 `generate_incident_report` is a workflow step rather than a tool, because a report is always required.
@@ -412,6 +426,24 @@ erDiagram
 ```
 
 The three metadata tables requested for logs, metrics and traces are combined in `telemetry_files`, separated by `kind`, because their columns are the same. Cost tracking is a view over `api_usage`, so totals cannot drift from the calls.
+
+**Main columns of the remaining tables.** Every table also has `id` and `created_at`. Exact types are fixed by the Phase 4 migrations.
+
+| Table | Main columns |
+|---|---|
+| `projects` | `name` (unique) |
+| `services` | `project_id`, `name`; unique together |
+| `service_dependencies` | `caller_id`, `callee_id`, `origin` (static or traces); unique pair |
+| `incident_events` | `incident_id`, `occurred_at`, `kind`, `details` |
+| `anomalies` | `investigation_id`, `service_id`, `metric`, `detector`, `score`, `first_seen_at` |
+| `agent_executions` | `investigation_id`, `node`, `status`, `attempt`, `started_at`, `finished_at`, `error_type` |
+| `agent_tool_calls` | `agent_execution_id`, `tool`, `arguments`, `status`, `duration_ms` |
+| `api_usage` | `agent_execution_id`, `model`, input, cached, cache-write and output tokens, `cost_usd` |
+| `prediction_evidence` | `prediction_id`, `evidence_id`, `role` (supporting or contradicting) |
+| `recommendations` | `investigation_id`, `runbook_id`, `action`, `risk`, `verification`, `rollback`, `approval_status`, `approved_by` |
+| `human_feedback` | `investigation_id`, `user_id`, `verdict`, `corrected_service_id`, `comment` |
+| `runbooks` | `title`, `content`, `approved_by`, `approved_at` |
+| `audit_logs` | `user_id`, `action`, `target_type`, `target_id`, `request_id` |
 
 **Isolation.** `EVAL_*` tables live in the `eval` schema. The `app_inference` role has no privileges there. An integration test connects as that role and expects "permission denied".
 

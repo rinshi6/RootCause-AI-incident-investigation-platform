@@ -26,6 +26,8 @@
 - [x] Roadmap, cost estimate, risks, acceptance criteria: [docs/03-roadmap.md](docs/03-roadmap.md)
 - [x] Prerequisites, interview notes, assignments: [docs/learning/phase-01.md](docs/learning/phase-01.md)
 - [x] Design approved (2026-12-24)
+- [x] Dataset figures recomputed independently; reference score and leakage controls corrected (2026-12-24)
+- [ ] Decisions 16 to 18 approved: [docs/decisions.md](docs/decisions.md)
 
 ## Phase 2
 
@@ -42,7 +44,8 @@
 
 ## Known gaps
 
-- Memory on the development machine is tight. Later phases must process one case at a time.
+- Memory and disk on the development machine are tight. Later phases must process one case at a time, and RE2 must not be extracted in full.
+- `uv run mypy` and `uv run pytest` fail on the development machine because `.venv` was created in another folder. Recreate it with `uv sync --reinstall`.
 - RE1-SS, RE1-TT and all RE2 archives have not been inspected.
 - Token counts in the cost estimate are assumptions until Phase 6.
 - The figures in the dataset analysis came from throwaway scripts. Phase 3 rebuilds them as repository code.
