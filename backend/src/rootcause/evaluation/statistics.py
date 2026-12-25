@@ -5,6 +5,7 @@ Limits and thresholds are learned from development cases only. Test cases are lo
 """
 
 import hashlib
+import os
 import subprocess
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
@@ -206,6 +207,9 @@ def evaluate(
 ) -> dict[str, Any]:
     """`cases` must contain development cases too, because the thresholds come from them."""
     limits = learn_limits(case for case in cases if case.split == "development")
+    # NumPy's OpenBLAS reserves memory for every core: 900 MB instead of 150 MB per process here,
+    # which once used up all memory. The processes read this when they import NumPy.
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     with ProcessPoolExecutor(processes) as pool:
         results = list(
             pool.map(partial(score_case, limits=limits, leave_out=leave_out), cases, chunksize=5)

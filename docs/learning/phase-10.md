@@ -39,6 +39,8 @@ flowchart LR
 
 **The permutation test.** Suppose two methods are equally good. Then it would not matter if we swapped their results within an experiment. The test goes through all possible swaps and counts how many give a difference at least as large as the real one. That share is the p-value. It assumes nothing about distributions and needs about ten lines.
 
+**A ceiling can make a question unanswerable.** The statistics turned out to be wrong in only 1 and 2 experiments of the test sets. Even a perfect model cannot be significantly better there. This could have been noticed earlier: a benchmark must be hard enough for the question.
+
 **A small test has limits.** To get p < 0.05, two methods must differ in at least 6 experiments. "Not significant" means "we could not show it", not "they are equal".
 
 **An external test set.** Sock Shop is another application, with other services and other names. A method that has only learned the habits of Online Boutique fails here.
@@ -85,6 +87,8 @@ uv run python -m rootcause.evaluation.final re1-ss --model
 | `exists: this set was already scored` | Working as intended. Do not delete the file to try again |
 | `compare all variants on all validation cases first` | The model run on the test cases needs the choice from validation |
 | `... investigations are missing` | The budget is used up or OpenAI could not be reached. Run the same command again; finished cases are kept |
+
+| `MemoryError`, `BrokenProcessPool`, or other programs crash | Too little free memory. Close programs. Each process needs about 150 MB since `OPENBLAS_NUM_THREADS=1` is set; before that it was 900 MB |
 
 ## Known limits
 

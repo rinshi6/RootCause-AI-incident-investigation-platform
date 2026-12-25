@@ -69,4 +69,54 @@ The table does not say which answers were right, because that would influence th
 
 ## 4. Results
 
-None yet.
+### Question 1: statistics
+
+Scored once on 2026-12-25 with commit `0d08815`. AC@1 with the onset detected, in brackets the 95% interval. Files: [RE1-OB](../experiments/final-statistics-re1-ob.json), [RE1-SS](../experiments/final-statistics-re1-ss.json).
+
+| Method | RE1-OB test, 50 cases | RE1-SS, 125 cases |
+|---|---:|---:|
+| **Sustained shift** (ours) | **0.92** (0.76 to 1.00) | **0.97** (0.91 to 1.00) |
+| BARO | 0.70 (0.52 to 0.88) | 0.85 (0.75 to 0.93) |
+| IQR | 0.70 (0.52 to 0.88) | 0.82 (0.73 to 0.90) |
+| Z-score | 0.74 (0.58 to 0.88) | 0.74 (0.62 to 0.86) |
+| Static threshold | 0.74 (0.48 to 1.00) | Not used |
+| Change point | 0.62 (0.46 to 0.78) | 0.50 (0.35 to 0.66) |
+| Isolation Forest | 0.52 (0.30 to 0.74) | 0.62 (0.51 to 0.72) |
+| Rolling z-score | 0.24 (0.12 to 0.38) | 0.14 (0.08 to 0.20) |
+| Symptom correlation | 0.18 (0.06 to 0.32) | Not used |
+| **Planned test: ours against BARO** | p = 0.062, **not shown** | p = 0.002, **better** |
+
+**Answer.** On the new application, our method finds the root cause more often than BARO. On Online Boutique the difference is larger, but there are too few experiments to rule out chance.
+
+| Also measured | RE1-OB test | RE1-SS |
+|---|---:|---:|
+| Right service in the first 3 (AC@3) | 0.98 | 0.99 |
+| Onset: median error | +14 s | +15 s |
+| Alarm at threshold 12: precision, recall | 0.96, 0.96 | 0.96, 0.97 |
+
+- **All mistakes are packet loss:** 4 of 50 cases on RE1-OB (all `adservice`), and 4 of 125 on RE1-SS (3 `payment`, 1 `orders`).
+- **The alarm is not perfect any more.** On development and validation it raised no false alarm. Here its precision is 0.96.
+
+**A crash before the scoring.** The first two attempts ran out of memory on the development computer, before any score was calculated or shown. The third used one maths thread per process. On 234 ranks of known cases this setting changed nothing. Methods and plan were the same.
+
+### Choosing the model variant
+
+All four variants on the 25 validation cases, once, with `gpt-6-luna`, for $0.093 in total ([file](../experiments/model-gpt-6-luna-validation-20261225-164023.json)).
+
+| Variant | AC@1 | AC@3 | MRR | Cost per case | Median, P95 time |
+|---|---:|---:|---:|---:|---:|
+| Statistics | 0.80 | 0.80 | 0.850 | $0 | 0.05 s, 0.3 s |
+| **Model without past incidents** | **0.96** | 1.00 | **0.980** | $0.0010 | 6.1 s, 9.4 s |
+| Model with vector search | 0.92 | 1.00 | 0.960 | $0.0009 | 6.2 s, 7.2 s |
+| Model with hybrid search | 0.92 | 1.00 | 0.960 | $0.0009 | 6.3 s, 9.2 s |
+| Model that decides when to search | 0.92 | 0.96 | 0.940 | $0.0009 | 6.8 s, 10.6 s |
+
+**Chosen by rule 5:** `llm_no_rag`. Past incidents did not help: the variants differ by a single case.
+
+**Do not read this as "the model is better than the statistics".** The whole gain comes from one experiment, packet loss in `productcatalogservice`: right in 4 of 5 cases instead of 0. The evidence about callers that become slow together was designed *after* seeing exactly these cases, so they are no fair test of it. The packet loss cases in the test sets are.
+
+**The checks:** for the chosen variant, 3 answers broke a rule and were rejected. The model corrected them, and no case fell back to the statistics.
+
+### Question 2: the model
+
+Not run yet. The results above already limit the answer. The statistics are wrong in 1 experiment on RE1-OB and in 2 on RE1-SS, so even a model without any mistake would reach only p = 1.0 and p = 0.5. **This plan can no longer show that the model is better, and by rule 9 the API keeps the statistics as its default.** The run can still show two things: whether the model solves packet loss cases that nobody designed for, and whether it breaks cases that the statistics get right.

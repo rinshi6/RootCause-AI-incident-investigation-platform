@@ -86,6 +86,8 @@ One run per variant on 5 validation cases, one from each experiment, with `gpt-6
 
 It also shows no harm: no answer was rejected, and no past incident was used as proof. The next step is to repeat the difficult case several times per variant, which measures chance, and then to use more cases in Phase 10.
 
+**Update from Phase 10:** on all 25 validation cases, the variants with past incidents were right in 23 and the one without in 24. So past incidents did not help here, and the final evaluation uses the model without them ([results](06-evaluation.md)).
+
 ## Repeat it
 
 ```powershell

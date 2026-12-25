@@ -104,7 +104,7 @@
 - [x] Paid trial on 5 development cases for $0.0044: the model answered 4 and one raised no alarm; no answer was rejected; same ranking as the statistics (`experiments/model-gpt-6-luna-development-20261225-112211.json`)
 - [x] After fixing the checks and the prompt: 2 development cases for $0.0017, both right, without filler suspects
 - [x] One validation case from each of the 5 experiments, once, for $0.0049: the right service is first in 4 of 5 for the model and for the statistics. On the packet loss case the model ranks it 2nd and the statistics 4th (`experiments/model-gpt-6-luna-validation-20261225-113741.json`)
-- [ ] The other 20 validation cases, in Phase 10 (about $0.02 per variant)
+- [x] The other 20 validation cases, in Phase 10
 - [x] CI passes on GitHub (2026-12-25)
 
 ## Known gaps
@@ -112,13 +112,13 @@
 - Memory and disk on the development machine are tight. Later phases must process one case at a time, and RE2 must not be extracted in full.
 - On the development machine, the `.venv` activation scripts still point to an old folder. `uv run` is not affected.
 - On a development machine one person can read every password in `.env`, so the separation of roles protects against mistakes, not against that person. In a deployment each process must receive only its own secrets.
-- Packet loss in a service that many others call is blamed on the callers by the statistics. The model now sees the call graph; whether that helps is not measured.
+- Packet loss in a service that many others call is blamed on the callers by the statistics. The model now sees the call graph; it helped on validation, but that evidence was designed after seeing those cases.
 - Whether a real model resists injected text is not tested. The tests assume that it does not, and check that the code around it holds.
 - On the packet loss case the model called its support for the wrong service "strong". Its own confidence words are not reliable.
 - The approved actions were written for this project and have not been reviewed by an operations team.
 - Validation has been looked at twice, so its scores are slightly optimistic. The test cases have only been part of the Phase 1 check and the BARO cross-check.
 - RE1-TT and all RE2 archives have not been inspected.
-- Token counts in the cost estimate are assumptions until the first paid evaluation.
+- The test sets are too easy to show an advantage of the model: the statistics are wrong in only 3 of 35 experiments.
 - The table in section 6.3 of the dataset analysis, and three checks named in section 5 of the anomaly detection document, came from exploratory scripts that are not in the repository.
 
 ## Phase 8
@@ -156,8 +156,8 @@
 - [x] The evaluation page shows final results, with a p-value only where one was planned
 - [x] 179 unit, 5 dataset, 62 integration and 12 browser tests pass locally
 - [x] Phase guide: [docs/learning/phase-10.md](docs/learning/phase-10.md)
-- [ ] Final statistics on RE1-OB test and RE1-SS (free)
-- [ ] All model variants on the 25 validation cases (paid)
+- [x] Final statistics, once: 0.92 against 0.70 for BARO on RE1-OB test (p = 0.062, not shown), and 0.97 against 0.85 on RE1-SS (p = 0.002)
+- [x] All model variants on the 25 validation cases for $0.093: 0.96 without past incidents, 0.92 with them. Chosen: `llm_no_rag`
 - [ ] The chosen variant on RE1-OB test and RE1-SS (paid)
 - [ ] A person judges a sample of the explanations
-- [ ] CI passes on GitHub
+- [x] CI passes on GitHub (2026-12-25)
