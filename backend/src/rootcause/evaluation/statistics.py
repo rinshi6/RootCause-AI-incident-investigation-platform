@@ -1,12 +1,12 @@
 """Compare the statistical methods on labelled cases.
 
-Limits and thresholds are learned from development cases only. The test split cannot be
-selected here: it is reported once per release, by the evaluation of Phase 10.
+Limits and thresholds are learned from development cases only. Test cases are loaded only by
+`rootcause.evaluation.final`, which scores them once.
 """
 
 import hashlib
 import subprocess
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from functools import partial
@@ -39,7 +39,8 @@ from rootcause.evaluation.scoring import (
     rank_of,
 )
 from rootcause.ingestion.re1 import read_cases
-from rootcause.processing.canonical import COLUMNS, MAX_FILL_S, rename_columns
+from rootcause.processing.canonical import MAX_FILL_S, rename_columns
+from rootcause.processing.systems import ONLINE_BOUTIQUE
 
 Windows = Literal["canonical", "full"]
 SEGMENT_S = 90  # twice this fits before the earliest fault
@@ -55,10 +56,15 @@ class Case:
     frame: pd.DataFrame
 
 
-def load_cases(data_dir: Path, dataset: str, windows: Windows = "canonical") -> list[Case]:
-    """Development and validation cases. `full` uses the raw length, for the ablation."""
+def load_cases(
+    data_dir: Path,
+    dataset: str,
+    windows: Windows = "canonical",
+    splits: Collection[str] = ("development", "validation"),
+) -> list[Case]:
+    """`full` uses the raw length, for the ablation."""
     labels = pd.read_parquet(data_dir / "eval" / dataset / "labels.parquet")
-    labels = labels[labels["split"].isin(["development", "validation"])]
+    labels = labels[labels["split"].isin(splits)]
     processed = data_dir / "processed" / dataset
 
     rows: list[Any] = list(labels.itertuples())
@@ -82,7 +88,7 @@ def load_cases(data_dir: Path, dataset: str, windows: Windows = "canonical") -> 
         if raw.source not in by_source:
             continue
         by_time = raw.frame.drop_duplicates("time", keep="last").set_index("time").sort_index()
-        frame = rename_columns(by_time)[list(COLUMNS)].ffill(limit=MAX_FILL_S)
+        frame = rename_columns(by_time)[list(ONLINE_BOUTIQUE.columns)].ffill(limit=MAX_FILL_S)
         cases.append(case(by_source[raw.source], int((frame.index < raw.onset).sum()), frame))
     return cases
 
@@ -123,7 +129,9 @@ class CaseResult:
     methods: dict[str, MethodResult]
 
 
-def score_case(case: Case, limits: Mapping[str, float]) -> CaseResult:
+def score_case(
+    case: Case, limits: Mapping[str, float], leave_out: Collection[str] = ()
+) -> CaseResult:
     """Everything we measure on one case. Runs in its own process."""
     frame = case.frame
     found = find_onset(frame, SustainedShift())
@@ -148,6 +156,7 @@ def score_case(case: Case, limits: Mapping[str, float]) -> CaseResult:
                 faulty_score=alarm(detector, case.onset),
             )
             for detector in _detectors(limits)
+            if detector.name not in leave_out
         },
     )
 
@@ -189,11 +198,18 @@ def _onset_summary(cases: Sequence[Case], found: Sequence[int]) -> dict[str, flo
 
 
 def evaluate(
-    cases: Sequence[Case], reference: str = "sustained_shift", processes: int = 3
+    cases: Sequence[Case],
+    reference: str = "sustained_shift",
+    processes: int = 3,
+    splits: Collection[str] = ("development", "validation"),
+    leave_out: Collection[str] = (),
 ) -> dict[str, Any]:
+    """`cases` must contain development cases too, because the thresholds come from them."""
     limits = learn_limits(case for case in cases if case.split == "development")
     with ProcessPoolExecutor(processes) as pool:
-        results = list(pool.map(partial(score_case, limits=limits), cases, chunksize=5))
+        results = list(
+            pool.map(partial(score_case, limits=limits, leave_out=leave_out), cases, chunksize=5)
+        )
 
     def own(split: str) -> list[tuple[Case, CaseResult]]:
         pairs = zip(cases, results, strict=True)
@@ -201,7 +217,7 @@ def evaluate(
 
     summary = {}
     development = [result for _, result in own("development")]
-    for split in ("development", "validation"):
+    for split in splits:
         selected = [case for case, _ in own(split)]
         found = [result for _, result in own(split)]
         methods: dict[str, Any] = {}
@@ -217,11 +233,12 @@ def evaluate(
                 "onset_detected": _ranking_summary([m.rank_detected for m in mine], selected),
                 "alarm": _alarm_summary(mine, threshold),
             }
+        pairs = [f"{case.service}_{case.fault}" for case in selected]
         for mode in ("onset_given", "onset_detected"):
             best = [rank == 1 for rank in methods[reference][mode]["ranks"].values()]
             for method in methods.values():
                 hits = [rank == 1 for rank in method[mode]["ranks"].values()]
-                method[mode][f"p_value_vs_{reference}"] = paired_p_value(hits, best)
+                method[mode][f"p_value_vs_{reference}"] = paired_p_value(hits, best, pairs)
         summary[split] = {
             "cases": len(selected),
             "methods": methods,
@@ -229,6 +246,20 @@ def evaluate(
             "product_alarm": _alarm_summary(found, ALARM_THRESHOLD),
         }
     return summary
+
+
+def code_sha256(*parts: str) -> str:
+    """Fingerprint of our own code, or of some packages and modules in it."""
+    root = Path(__file__).parents[1]
+    files = {
+        path
+        for part in parts
+        for path in ([root / part] if part.endswith(".py") else (root / part).rglob("*.py"))
+    }
+    code = hashlib.sha256()
+    for path in sorted(files):
+        code.update(path.read_bytes().replace(b"\r\n", b"\n"))
+    return code.hexdigest()
 
 
 def provenance(data_dir: Path, dataset: str) -> dict[str, Any]:
@@ -239,12 +270,9 @@ def provenance(data_dir: Path, dataset: str) -> dict[str, Any]:
         command = ["git", *arguments]
         return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()  # noqa: S603
 
-    code = hashlib.sha256()
-    for path in sorted(Path(__file__).parents[1].rglob("*.py")):
-        code.update(path.read_bytes().replace(b"\r\n", b"\n"))
     return {
         "dataset": dataset,
-        "code_sha256": code.hexdigest(),
+        "code_sha256": code_sha256(""),
         "manifest_sha256": hashlib.sha256(manifest).hexdigest(),
         "git_commit": git("rev-parse", "HEAD"),
         "uncommitted_changes": bool(git("status", "--porcelain", "--", "backend", "uv.lock")),

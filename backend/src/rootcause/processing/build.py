@@ -20,7 +20,6 @@ import pyarrow.parquet as pq
 
 from rootcause.ingestion.re1 import RawCase
 from rootcause.processing.canonical import (
-    COLUMNS,
     SYNTHETIC_START,
     WINDOW_S,
     CaseError,
@@ -30,6 +29,7 @@ from rootcause.processing.canonical import (
     rename_columns,
 )
 from rootcause.processing.splits import split_for
+from rootcause.processing.systems import ONLINE_BOUTIQUE, System
 
 # Raise this whenever the output changes, so that old results stay distinguishable.
 PIPELINE_VERSION = 1
@@ -52,11 +52,12 @@ def write_window(window: pd.DataFrame, path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _quality(case: RawCase, window: pd.DataFrame) -> dict[str, Any]:
+def _quality(case: RawCase, window: pd.DataFrame, system: System) -> dict[str, Any]:
     raw = case.frame
     return {
-        "duplicate_seconds": int(raw["time"].duplicated().sum()),
-        "missing_values_raw": int(rename_columns(raw).isna().sum().sum()),
+        "duplicate_seconds": int(raw["time"].dropna().duplicated().sum()),
+        "rows_without_time": int(raw["time"].isna().sum()),
+        "missing_values_raw": int(rename_columns(raw, system).isna().sum().sum()),
         "missing_values_window": int(window.isna().sum().sum()),
         "constant_columns_window": int((window.nunique() <= 1).sum()),
     }
@@ -66,7 +67,13 @@ def _write_json(path: Path, content: Any) -> None:
     path.write_text(json.dumps(content, indent=2, sort_keys=True) + "\n", "utf-8", newline="\n")
 
 
-def build(dataset: str, archive_md5: str, cases: Iterable[RawCase], data_dir: Path) -> list[str]:
+def build(
+    dataset: str,
+    archive_md5: str,
+    cases: Iterable[RawCase],
+    data_dir: Path,
+    system: System = ONLINE_BOUTIQUE,
+) -> list[str]:
     """Convert all cases and return the reasons for any that were rejected."""
     eval_dir = data_dir / "eval"
     salt = load_or_create_salt(eval_dir)
@@ -75,7 +82,7 @@ def build(dataset: str, archive_md5: str, cases: Iterable[RawCase], data_dir: Pa
     for case in cases:
         case_id, lead = opaque_id(case.source, salt), lead_seconds(case.source)
         try:
-            window = canonicalize(case.frame, case.onset, lead)
+            window = canonicalize(case.frame, case.onset, lead, system)
         except CaseError as error:
             rejected.append(f"{case.source}: {error}")
             continue
@@ -83,7 +90,7 @@ def build(dataset: str, archive_md5: str, cases: Iterable[RawCase], data_dir: Pa
         labels.append(
             {
                 "case_id": case_id,
-                "split": split_for(case.service, case.fault),
+                "split": "test" if system.external else split_for(case.service, case.fault),
                 "root_cause_service": case.service,
                 "fault_type": case.fault,
                 "repetition": case.repetition,
@@ -91,7 +98,7 @@ def build(dataset: str, archive_md5: str, cases: Iterable[RawCase], data_dir: Pa
                 "source": case.source,
             }
         )
-        quality.append({"case_id": case_id, "source": case.source} | _quality(case, window))
+        quality.append({"case_id": case_id, "source": case.source} | _quality(case, window, system))
 
     # Build beside the target and swap at the end: a crash leaves the old version intact.
     target = data_dir / "processed" / dataset
@@ -114,7 +121,7 @@ def build(dataset: str, archive_md5: str, cases: Iterable[RawCase], data_dir: Pa
             "archive_md5": archive_md5,
             "start_time": SYNTHETIC_START,
             "window_s": WINDOW_S,
-            "columns": COLUMNS,
+            "columns": system.columns,
             "cases": files,
         },
     )

@@ -27,9 +27,18 @@ def test_interval_is_wider_when_repetitions_agree() -> None:
 
 
 def test_paired_p_value() -> None:
-    assert paired_p_value([True] * 5, [True] * 5) == 1.0
-    # Six disagreements, all in favour of one side: 2 * 0.5 ** 6.
-    assert paired_p_value([True] * 8, [False] * 6 + [True] * 2) == pytest.approx(0.03125)
+    alone = [str(number) for number in range(8)]
+    assert paired_p_value([True] * 8, [True] * 8, alone) == 1.0
+    # Six disagreements, all in favour of one side: 2 * 0.5 ** 6, as McNemar's exact test.
+    better, worse = [True] * 8, [False] * 6 + [True] * 2
+    assert paired_p_value(better, worse, alone) == pytest.approx(0.03125)
+    assert paired_p_value(worse, better, alone) == pytest.approx(0.03125)
+    # The same results from two experiments with four runs each prove nothing.
+    assert paired_p_value(better, worse, ["a"] * 4 + ["b"] * 4) == pytest.approx(0.5)
+    # Differences 2, 1 and -1. Of 8 swaps, 6 give a total of at least 2 in either direction.
+    first = [True, True, True, False]
+    second = [False, False, False, True]
+    assert paired_p_value(first, second, ["a", "a", "b", "c"]) == pytest.approx(0.75)
 
 
 def test_precision_recall_f1() -> None:

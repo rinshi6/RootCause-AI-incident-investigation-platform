@@ -1,6 +1,6 @@
 # RCAEval dataset analysis
 
-**How this was verified.** Dataset metadata comes from the [Zenodo record](https://zenodo.org/records/14590730), read through its API on 2026-12-24. RE1-OB and RE3-OB were downloaded, their MD5 checksums matched, and their contents were inspected. RE1-SS, RE1-TT and every RE2 archive were **not** inspected; statements about them come from the authors' documentation. Collection methods come from the [paper](https://arxiv.org/abs/2412.17015). On the same day the main figures for the two inspected archives were recomputed with new scripts. The reference score in section 8 changed, section 3 now covers all 30 cases, and section 6.3 is new. Sections 2, 5 and 6 can be checked against `uv run python -m rootcause.processing profile`.
+**How this was verified.** Dataset metadata comes from the [Zenodo record](https://zenodo.org/records/14590730), read through its API on 2026-12-24. RE1-OB and RE3-OB were downloaded, their MD5 checksums matched, and their contents were inspected. RE1-SS was inspected on 2026-12-25, for section 10. RE1-TT and every RE2 archive were **not** inspected; statements about them come from the authors' documentation. Collection methods come from the [paper](https://arxiv.org/abs/2412.17015). On the same day the main figures for the two inspected archives were recomputed with new scripts. The reference score in section 8 changed, section 3 now covers all 30 cases, and section 6.3 is new. Sections 2, 5 and 6 can be checked against `uv run python -m rootcause.processing profile`.
 
 ## 1. What it contains
 
@@ -200,7 +200,7 @@ Random splits would put repetitions of the same experiment in both development a
 
 Every service and every fault appears equally often in each split, so class frequency reveals nothing. No test pair ever appears in the knowledge base.
 
-**RE1-SS is the external test set.** Its 125 cases stay unopened until Phase 10. This matters because the exploration in this document already used all of RE1-OB, so RE1-OB test is no longer perfectly clean. RE1-SS is.
+**RE1-SS is the external test set.** Its 125 cases stayed unopened until Phase 10 (section 10). This matters because the exploration in this document already used all of RE1-OB, so RE1-OB test is no longer perfectly clean. RE1-SS is.
 
 **Retrieval relevance (proxy).** Grade 2 for the same fault type and grade 1 for the same service with a different fault. This is our definition, not a dataset label, and must be described that way.
 
@@ -230,7 +230,7 @@ What this means for the design:
 3. **The short window costs little with IQR.** On the same 75 cases, AC@1 is 0.693 with raw windows and 0.653 with canonical ones, a difference of three cases. The z-score on memory faults drops much more, from 0.80 to 0.47.
 4. **Packet loss is where there is most room to improve.** AC@1 is 0.36 to 0.44 on raw data.
 5. **These numbers are optimistic.** They use the true injection time, which a real system lacks. Phase 5 reports "onset given" and "onset detected" separately.
-6. **50 test cases give wide intervals.** At 0.72, the 95% interval is about 0.58 to 0.83, and with 125 cases about 0.64 to 0.79. Variants must be compared case by case (paired bootstrap or McNemar's test), and a gap of a few points is not a finding.
+6. **50 test cases give wide intervals.** At 0.72, the 95% interval is about 0.58 to 0.83, and with 125 cases about 0.64 to 0.79. Variants must be compared case by case (Phase 10 uses a permutation test over experiments), and a gap of a few points is not a finding.
 
 The paper reports results only for Train Ticket in RE2, where its best method (Multi-source BARO) averages AC@1 of 0.69. That is a different system and dataset, so it is not comparable with the table above.
 
@@ -243,3 +243,23 @@ In October 2026 RCAEval added tooling that overlaps with this project: a blind e
 - **An LLM can beat the statistics where they are weak.** On 10 RE2-OB cases the authors report AC@1 of 1.00 for their agent and 0.00 for BARO. Ten cases is a very small sample.
 
 What this project adds is the product around the ranking: checked citations, abstention, history retrieval, human review, cost limits, and stricter leakage controls.
+
+## 10. RE1-SS: the external test set
+
+Opened on 2026-12-25, after the [evaluation plan](06-evaluation.md) was written. Only the structure was looked at. No method was scored while the reader was written.
+
+| | RE1-OB | RE1-SS |
+|---|---|---|
+| Application | Online Boutique | Sock Shop |
+| File per case | `data.csv` | `simple_data.csv` |
+| Services with a fault | 5 | 5: `carts`, `catalogue`, `orders`, `payment`, `user` |
+| Faults | CPU, memory, disk, delay, packet loss | The same |
+| Cases | 25 experiments, 5 times each | The same |
+| Rows | 721 for delay, disk and packet loss; more for CPU and memory | Always 721, with the fault at 360 s |
+
+- **Same metric names** as RE1-OB: `{service}_{metric}`. So the detectors need no change.
+- **Two cases have rows without a time.** They are dropped, and the build counts them.
+- **Left out:** `rabbitmq-exporter` and `istio-init`, which are tools and not part of the application.
+- **Databases can be suspects.** `carts-db` and others are listed as services, although no fault was injected there. This makes the task harder: more candidates than in RE1-OB.
+- **Leakage check:** from normal data alone, a classifier guesses the right service in 0.16 of cases. Chance is 0.20, and the limit is 0.30.
+- **Who calls whom** comes from the public manifests and source code of Sock Shop, not from the data.

@@ -8,7 +8,7 @@ An investigation now names suspects. The worker finds when the incident started,
 |---|---|
 | `anomaly/detectors.py` | The seven requested methods and `SustainedShift`, all with the same `score(before, after)` |
 | `anomaly/analysis.py` | `find_onset` and `analyze`: the complete investigation, including abstention |
-| `evaluation/scoring.py` | AC@k, MRR, group bootstrap, McNemar test, precision and recall |
+| `evaluation/scoring.py` | AC@k, MRR, group bootstrap, paired test (a permutation test since Phase 10), precision and recall |
 | `evaluation/baro.py` | The published baseline |
 | `evaluation/statistics.py`, `evaluation/__main__.py` | Compares all methods and writes `experiments/*.json` |
 | `investigation/service.py` | `complete` saves the findings, `root_causes` reads them |

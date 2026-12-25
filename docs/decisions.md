@@ -55,6 +55,13 @@ Each entry records the choice, the reason, and what would change it. Entries 1 t
 | 49 | The overview shows people's verdicts, not accuracy | Compare predictions with the labels in the API | The API must not be able to read labels (decision 4); stored evaluation results have their own page | Never |
 | 50 | Few browser tests against the real API, worker and database, with an accessibility check on every page | Many component tests with imitated answers | They cover the cookie, the forwarding, the stream and the permissions together, in about a minute | The run takes more than a few minutes |
 | 51 | Copied shadcn/ui components, native selects and date fields, system fonts | A component library; font downloads | Few dependencies, usable with keyboard and phone from the start, nothing loaded from other servers | The design needs controls that browsers do not have |
+| 52 | The evaluation plan is written and committed before the test cases are scored, and code enforces it | Trusting ourselves to follow it | With 9 methods, 5 variants and 2 data sets, something always looks good afterwards | Never |
+| 53 | Compare methods with an exact permutation test over whole experiments | McNemar's test on single cases; a bootstrap of the difference | Repetitions fail together, so counting them one by one makes chance look like proof | Cases are truly independent |
+| 54 | Choose one model variant on validation, and run only that one on the test cases | All four variants on the test cases | A quarter of the cost, and only one comparison per question | A larger budget and more experiments |
+| 55 | Keep every finished investigation on disk, keyed by code, prompt, model and limit | Cache replies per request; start again after a failure | An interruption repeats no paid work, and changed code can never use old answers | Not expected |
+| 56 | Evaluations are started by command only; no `POST /evaluations/run` | An endpoint for admins, as first planned | The API must not read labels (decision 4), and one click could spend the money of a whole run | Evaluations run regularly, in a separate service with its own access |
+| 57 | On another application, leave out the static threshold and the symptom correlation | Tune them on Sock Shop | They need limits or a frontend name from Online Boutique; tuning would use test data | Development cases of that application exist |
+| 58 | A person judges a sample of the explanations | A second model as the judge | Without human judgements nobody knows how often the judge is wrong | A judge has been compared with human judgements |
 
 ## Technology introduced later, and the trigger
 

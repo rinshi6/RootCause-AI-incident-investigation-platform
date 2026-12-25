@@ -16,12 +16,13 @@ from rootcause.anomaly.detectors import (
     rank_services,
 )
 from rootcause.evaluation.baro import Baro
-from rootcause.processing.canonical import COLUMNS, SYNTHETIC_START
+from rootcause.processing.canonical import SYNTHETIC_START
+from rootcause.processing.systems import ONLINE_BOUTIQUE
 
 ONSET = 240
 VICTIM = "cartservice"
 DETECTORS: list[Detector] = [
-    StaticThreshold({column: 110.0 for column in COLUMNS}),
+    StaticThreshold({column: 110.0 for column in ONLINE_BOUTIQUE.columns}),
     ZScore(),
     RollingZScore(),
     InterquartileRange(),
@@ -34,9 +35,9 @@ DETECTORS: list[Detector] = [
 
 def normal_frame(seconds: int = 480) -> pd.DataFrame:
     """Every metric is 100, give or take 2."""
-    values = np.random.default_rng(0).normal(100, 2, (seconds, len(COLUMNS)))
+    values = np.random.default_rng(0).normal(100, 2, (seconds, len(ONLINE_BOUTIQUE.columns)))
     index = pd.RangeIndex(SYNTHETIC_START, SYNTHETIC_START + seconds)
-    return pd.DataFrame(values, index=index, columns=list(COLUMNS))
+    return pd.DataFrame(values, index=index, columns=list(ONLINE_BOUTIQUE.columns))
 
 
 def faulty_frame(metrics: tuple[str, ...] = ("cpu", "mem", "latency")) -> pd.DataFrame:

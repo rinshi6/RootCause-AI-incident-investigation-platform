@@ -8,10 +8,10 @@ from typing import Any
 import pandas as pd
 
 from rootcause.ingestion.re1 import RawCase
-from rootcause.processing.canonical import SERVICES
+from rootcause.processing.systems import ONLINE_BOUTIQUE, System
 
 
-def profile(cases: Iterable[RawCase]) -> dict[str, Any]:
+def profile(cases: Iterable[RawCase], system: System = ONLINE_BOUTIQUE) -> dict[str, Any]:
     rows: dict[str, Counter[int]] = defaultdict(Counter)
     dates: dict[str, set[str]] = defaultdict(set)
     metrics: dict[str, Counter[str]] = defaultdict(Counter)
@@ -34,7 +34,7 @@ def profile(cases: Iterable[RawCase]) -> dict[str, Any]:
         constant.append(int((data.nunique() <= 1).sum()))
         for name in {column.partition("_")[2] for column in data.columns}:
             metrics[name][case.fault] += 1
-        other_columns.update({c.partition("_")[0] for c in data.columns} - set(SERVICES))
+        other_columns.update({c.partition("_")[0] for c in data.columns} - set(system.services))
 
     return {
         "cases": pairs.total(),

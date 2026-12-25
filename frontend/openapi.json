@@ -2277,6 +2277,10 @@
    },
    "ModelRun": {
     "properties": {
+     "dataset": {
+      "type": "string",
+      "title": "Dataset"
+     },
      "split": {
       "type": "string",
       "title": "Split"
@@ -2304,6 +2308,7 @@
     },
     "type": "object",
     "required": [
+     "dataset",
      "split",
      "model",
      "cases",
@@ -2760,6 +2765,18 @@
      "mrr": {
       "type": "number",
       "title": "Mrr"
+     },
+     "p_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P Value",
+      "description": "Only for a comparison on test cases that was planned in advance"
      }
     },
     "type": "object",
@@ -2898,6 +2915,10 @@
    },
    "StatisticsRun": {
     "properties": {
+     "dataset": {
+      "type": "string",
+      "title": "Dataset"
+     },
      "split": {
       "type": "string",
       "title": "Split"
@@ -2916,6 +2937,7 @@
     },
     "type": "object",
     "required": [
+     "dataset",
      "split",
      "cases",
      "methods"
@@ -3049,6 +3071,18 @@
      "mrr": {
       "type": "number",
       "title": "Mrr"
+     },
+     "p_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P Value",
+      "description": "Only for a comparison on test cases that was planned in advance"
      },
      "cost_usd": {
       "type": "string",

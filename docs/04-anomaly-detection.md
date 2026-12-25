@@ -64,7 +64,7 @@ Share of cases where the right service comes first (AC@1) or in the first three 
 
 ## 5. How far to trust these numbers
 
-- **The method was designed on the development cases,** so those scores are optimistic. The p-value of 0.002 against BARO on development has the same bias.
+- **The method was designed on the development cases,** so those scores are optimistic. The p-value of 0.031 against BARO on development has the same bias. (Until Phase 10 this document said 0.002. That test counted every case as independent; the new one treats the five repetitions of an experiment as one unit.)
 - **Validation has been looked at twice.** The first version of the onset step averaged over all 42 metrics and scored 0.68 on validation. A fault in a single metric was diluted. I chose the replacement using development cases and synthetic faults in one metric, but a validation failure is what revealed the problem. The 0.80 is therefore slightly optimistic too.
 - **Leakage control.** Using only data from before the fault, sustained shift finds the service in 0.06 to 0.08 of development cases, which is about chance (1 in 11). So its score does not come from traces of the experiment setup. This came from an exploratory script; a dataset test repeats a looser version of the check on every CI run.
 - **The 10% floor is not finely tuned.** Floors from 5% to 100% gave similar development scores, also in an exploratory run.

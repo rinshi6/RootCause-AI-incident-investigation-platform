@@ -231,7 +231,9 @@ test("a model's answer, a missing answer and a missing API are shown for what th
 
 test("the evaluation page shows the stored results", async () => {
   await engineer.getByRole("link", { name: "Evaluation" }).click();
-  const table = engineer.getByRole("table", { name: "Statistical results, validation" });
+  const table = engineer.getByRole("table", {
+    name: "Statistical results, Online Boutique, validation",
+  });
   await expect(table.getByRole("row", { name: /Sustained shift/ })).toContainText("80%");
   await expectAccessible(engineer);
 });

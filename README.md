@@ -74,6 +74,7 @@ npm run e2e                          # browser tests; needs the containers, recr
 - [Dataset analysis and leakage controls](docs/02-dataset-analysis.md)
 - [Statistical anomaly detection: methods and results](docs/04-anomaly-detection.md)
 - [Searching past incidents: methods and results](docs/05-retrieval.md)
+- [Final evaluation: plan and results](docs/06-evaluation.md)
 - [Architecture](ARCHITECTURE.md) and [decisions](docs/decisions.md)
 - [Roadmap and cost](docs/03-roadmap.md)
 - [Learning guide](docs/learning/)
@@ -90,3 +91,5 @@ uv run python -m rootcause.evaluation        # compare the statistical methods
 uv run python -m rootcause.evaluation.model  # compare all variants; shows the cost, --pay runs it
 uv run python -m rootcause.evaluation.retrieval   # compare ways to search past incidents
 ```
+
+The final evaluation also uses a second application, Sock Shop (79 MB). Its commands are in the [evaluation plan](docs/06-evaluation.md).

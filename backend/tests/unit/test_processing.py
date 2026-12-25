@@ -8,10 +8,10 @@ import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 
+from rootcause.incidents.topology import known_calls
 from rootcause.ingestion.re1 import RawCase, read_cases
 from rootcause.processing.build import build
 from rootcause.processing.canonical import (
-    COLUMNS,
     MAX_FILL_S,
     MAX_LEAD_S,
     MIN_LEAD_S,
@@ -25,6 +25,7 @@ from rootcause.processing.leakage import SERVICE_LIMIT, grouped_accuracy
 from rootcause.processing.manifest import verify
 from rootcause.processing.profile import profile
 from rootcause.processing.splits import split_for
+from rootcause.processing.systems import ONLINE_BOUTIQUE, SOCK_SHOP
 
 SERVICES = ["adservice", "cartservice", "checkoutservice", "currencyservice"]
 SERVICES += ["productcatalogservice"]
@@ -35,7 +36,7 @@ LEAD = 200
 
 def raw_frame(seconds: int = 801) -> pd.DataFrame:
     """Every value equals its second, counted from 400 s before the fault."""
-    frame = pd.DataFrame({column: np.arange(float(seconds)) for column in COLUMNS})
+    frame = pd.DataFrame({column: np.arange(float(seconds)) for column in ONLINE_BOUTIQUE.columns})
     return frame.assign(time=np.arange(ONSET - 400, ONSET - 400 + seconds))
 
 
@@ -46,7 +47,7 @@ def raw_case(source: str = "RE1-OB/adservice_cpu/1", seconds: int = 801) -> RawC
 
 def test_window_has_fixed_shape_and_fault_at_the_lead() -> None:
     window = canonicalize(raw_frame(), ONSET, LEAD)
-    assert window.shape == (WINDOW_S, len(COLUMNS))
+    assert window.shape == (WINDOW_S, len(ONLINE_BOUTIQUE.columns))
     assert window.index[0] == SYNTHETIC_START
     assert (window.loc[SYNTHETIC_START + LEAD] == 400).all()
 
@@ -102,13 +103,16 @@ def test_splits_are_balanced() -> None:
         assert set(Counter(f for _, f in chosen).values()) == {share}
 
 
-def test_reader_uses_only_listed_files(tmp_path: Path) -> None:
-    with zipfile.ZipFile(tmp_path / "a.zip", "w") as bundle:
-        folder = "RE1-OB/adservice_cpu/1"
-        bundle.writestr(f"{folder}/data.csv", raw_frame(3).to_csv(index=False))
+@pytest.mark.parametrize(("dataset", "file"), [("RE1-OB", "data"), ("RE1-SS", "simple_data")])
+def test_reader_uses_only_listed_files(tmp_path: Path, dataset: str, file: str) -> None:
+    archive = tmp_path / f"{dataset}.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        folder = f"{dataset}/adservice_cpu/1"
+        bundle.writestr(f"{folder}/{file}.csv", raw_frame(3).to_csv(index=False))
+        bundle.writestr(f"{folder}/other.csv", "wrong")
         bundle.writestr(f"{folder}/inject_time.txt", f"{ONSET}\n")
         bundle.writestr(f"{folder}/root_cause.txt", "adservice")
-    (case,) = read_cases(tmp_path / "a.zip")
+    (case,) = read_cases(archive)
     assert (case.source, case.service, case.fault, case.onset) == (
         folder,
         "adservice",
@@ -130,7 +134,7 @@ def test_build_separates_labels_and_repeats_exactly(tmp_path: Path) -> None:
 
     for path in processed.glob("*.parquet"):
         schema = pq.read_schema(path)
-        assert schema.names == ["time", *COLUMNS]
+        assert schema.names == ["time", *ONLINE_BOUTIQUE.columns]
         assert schema.metadata is None
     description = json.loads(manifest) | {"columns": None}
     assert not any(word in json.dumps(description) for word in ("service", "cpu", "RE1", "onset"))
@@ -161,3 +165,27 @@ def test_profile_is_plain_json() -> None:
     assert report["cases"] == 1
     assert report["rows_by_fault"] == {"cpu": {"801": 1}}
     assert report["onset_at_midpoint"] == 1
+
+
+def test_a_second_application_is_kept_for_the_final_check(tmp_path: Path) -> None:
+    columns = {name: np.arange(801.0) for name in SOCK_SHOP.columns}
+    frame = pd.DataFrame(columns | {"carts_latency-50": 1.0, "rabbitmq-exporter_cpu": 1.0})
+    frame["time"] = np.arange(ONSET - 400.0, ONSET + 401.0)
+    frame.loc[5:7, "time"] = np.nan  # as in two real cases
+    case = RawCase("RE1-SS/carts_cpu/1", "carts", "cpu", 1, ONSET, frame)
+    assert build("shop", "md5", [case], tmp_path, SOCK_SHOP) == []
+
+    labels = pd.read_parquet(tmp_path / "eval" / "shop" / "labels.parquet")
+    assert labels["split"].tolist() == ["test"]
+    (file,) = (tmp_path / "processed" / "shop").glob("*.parquet")
+    assert pq.read_schema(file).names == ["time", *SOCK_SHOP.columns]
+    quality = json.loads((tmp_path / "eval" / "shop" / "quality.json").read_text("utf-8"))
+    assert quality["cases"][0]["rows_without_time"] == 3
+
+
+def test_call_graphs_belong_to_their_own_application() -> None:
+    boutique, shop = known_calls(ONLINE_BOUTIQUE.services), known_calls(SOCK_SHOP.services)
+    assert ("frontend", "adservice") in boutique
+    assert ("orders", "payment") in shop
+    assert not set(boutique) & set(shop)
+    assert known_calls(["frontend", "carts"]) == []

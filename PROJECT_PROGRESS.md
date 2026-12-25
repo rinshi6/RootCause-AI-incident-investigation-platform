@@ -9,9 +9,9 @@
 | 5. Statistical anomaly detection | Done |
 | 6. OpenAI integration | Done |
 | 7. LangGraph workflow | Done; the model comparison on more cases is open |
-| 8. Retrieval | Not started |
-| 9. Frontend | Not started |
-| 10. Evaluation | Not started |
+| 8. Retrieval | Done |
+| 9. Frontend | Done |
+| 10. Evaluation | Built; the final runs are open |
 | 11. Data engineering | Not started |
 | 12. Observability | Not started |
 | 13. Deployment | Not started |
@@ -117,7 +117,7 @@
 - On the packet loss case the model called its support for the wrong service "strong". Its own confidence words are not reliable.
 - The approved actions were written for this project and have not been reviewed by an operations team.
 - Validation has been looked at twice, so its scores are slightly optimistic. The test cases have only been part of the Phase 1 check and the BARO cross-check.
-- RE1-SS, RE1-TT and all RE2 archives have not been inspected.
+- RE1-TT and all RE2 archives have not been inspected.
 - Token counts in the cost estimate are assumptions until the first paid evaluation.
 - The table in section 6.3 of the dataset analysis, and three checks named in section 5 of the anomaly detection document, came from exploratory scripts that are not in the repository.
 
@@ -143,5 +143,21 @@
 - [x] Approve or reject actions, judge results, download the report as JSON
 - [x] 171 unit, 4 dataset, 62 integration and 12 browser tests pass locally
 - [x] Phase guide: [docs/learning/phase-09.md](docs/learning/phase-09.md)
-- [ ] CI passes on GitHub
+- [x] CI passes on GitHub (2026-12-25)
 - After the MVP: chat assistant, PDF export, logs and traces
+
+## Phase 10
+
+- [x] Evaluation plan written before the test cases were scored: [docs/06-evaluation.md](docs/06-evaluation.md)
+- [x] RE1-SS downloaded, checked and converted; labels do not leak (service guessed in 0.16 of cases)
+- [x] Paid runs have a budget, continue after an interruption, and never repeat a finished case
+- [x] The final command refuses to run if the methods or the plan changed, or if a set was already scored
+- [x] Rehearsed on validation cases and on synthetic Sock Shop cases
+- [x] The evaluation page shows final results, with a p-value only where one was planned
+- [x] 179 unit, 5 dataset, 62 integration and 12 browser tests pass locally
+- [x] Phase guide: [docs/learning/phase-10.md](docs/learning/phase-10.md)
+- [ ] Final statistics on RE1-OB test and RE1-SS (free)
+- [ ] All model variants on the 25 validation cases (paid)
+- [ ] The chosen variant on RE1-OB test and RE1-SS (paid)
+- [ ] A person judges a sample of the explanations
+- [ ] CI passes on GitHub

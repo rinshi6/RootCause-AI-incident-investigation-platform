@@ -806,6 +806,8 @@ export interface components {
         };
         /** ModelRun */
         ModelRun: {
+            /** Dataset */
+            dataset: string;
             /** Split */
             split: string;
             /** Model */
@@ -989,6 +991,11 @@ export interface components {
             ac3: number;
             /** Mrr */
             mrr: number;
+            /**
+             * P Value
+             * @description Only for a comparison on test cases that was planned in advance
+             */
+            p_value?: number | null;
         };
         /** SearchScore */
         SearchScore: {
@@ -1045,6 +1052,8 @@ export interface components {
         };
         /** StatisticsRun */
         StatisticsRun: {
+            /** Dataset */
+            dataset: string;
             /** Split */
             split: string;
             /** Cases */
@@ -1108,6 +1117,11 @@ export interface components {
             ac3: number;
             /** Mrr */
             mrr: number;
+            /**
+             * P Value
+             * @description Only for a comparison on test cases that was planned in advance
+             */
+            p_value?: number | null;
             /** Cost Usd */
             cost_usd: string;
             /** Median Seconds */

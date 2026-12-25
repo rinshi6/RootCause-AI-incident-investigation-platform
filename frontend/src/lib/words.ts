@@ -26,6 +26,9 @@ const WORDS: Record<string, string> = {
   no_anomaly_found: "nothing unusual was found",
   not_enough_data: "the recording is too short",
   analysis_failed: "the analysis failed",
+  // Data
+  "re1-ob": "Online Boutique",
+  "re1-ss": "Sock Shop",
   // Methods
   static_threshold: "Static threshold",
   z_score: "Z-score",

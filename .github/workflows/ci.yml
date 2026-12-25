@@ -27,7 +27,10 @@ jobs:
           - name: unit
             run: uv run pytest -m "not integration and not dataset"
           - name: dataset
-            run: uv run python -m rootcause.processing download re1-ob && uv run pytest -m dataset
+            run: >-
+              uv run python -m rootcause.processing download re1-ob &&
+              uv run python -m rootcause.processing download re1-ss &&
+              uv run pytest -m dataset
           - name: integration
             run: cp .env.example .env && docker compose up -d --wait && uv run pytest -m integration
     name: ${{ matrix.name }}
@@ -43,8 +46,8 @@ jobs:
       - if: matrix.name == 'dataset'
         uses: actions/cache@v6.1.0
         with:
-          path: data/raw/RE1-OB.zip
-          key: rcaeval-re1-ob-47cce26ed24140e8974e68f9db2a5e9c
+          path: data/raw/*.zip
+          key: rcaeval-re1-ob-re1-ss
       - run: ${{ matrix.run }}
 
   dashboard:

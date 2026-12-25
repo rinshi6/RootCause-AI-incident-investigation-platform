@@ -6,27 +6,8 @@ import hmac
 import numpy as np
 import pandas as pd
 
-SERVICES = (
-    "adservice",
-    "cartservice",
-    "checkoutservice",
-    "currencyservice",
-    "emailservice",
-    "frontend",
-    "paymentservice",
-    "productcatalogservice",
-    "recommendationservice",
-    "redis",
-    "shippingservice",
-)
-# Redis has no workload or latency. RE1's `_error` columns are left out on purpose:
-# which of them exist depends on the fault type (docs/02-dataset-analysis.md, 6.3).
-COLUMNS = tuple(
-    f"{service}_{metric}"
-    for service in SERVICES
-    for metric in ("cpu", "mem", "workload", "latency")
-    if service != "redis" or metric in ("cpu", "mem")
-)
+from rootcause.processing.systems import ONLINE_BOUTIQUE, System
+
 WINDOW_S = 480
 MIN_LEAD_S, MAX_LEAD_S = 180, 300
 MAX_FILL_S = 15
@@ -58,27 +39,31 @@ def lead_seconds(source: str) -> int:
     return MIN_LEAD_S + int.from_bytes(digest[:8]) % (MAX_LEAD_S - MIN_LEAD_S + 1)
 
 
-def rename_columns(frame: pd.DataFrame) -> pd.DataFrame:
+def rename_columns(frame: pd.DataFrame, system: System = ONLINE_BOUTIQUE) -> pd.DataFrame:
     """Keep known services and metrics only, under one naming scheme."""
     names = {}
     for column in frame.columns:
         service, _, metric = str(column).partition("_")
-        if service in SERVICES and metric in _METRIC_NAMES:
+        if service in system.services and metric in _METRIC_NAMES:
             names[column] = f"{service}_{_METRIC_NAMES[metric]}"
     return frame[list(names)].rename(columns=names)
 
 
-def canonicalize(frame: pd.DataFrame, onset: int, lead: int) -> pd.DataFrame:
+def canonicalize(
+    frame: pd.DataFrame, onset: int, lead: int, system: System = ONLINE_BOUTIQUE
+) -> pd.DataFrame:
     """Cut `WINDOW_S` seconds with the fault `lead` seconds in, on a gap-free time axis."""
     start = onset - lead
     end = start + WINDOW_S - 1
-    by_time = frame.drop_duplicates("time", keep="last").set_index("time").sort_index()
+    # A row without a time cannot be placed. Two cases of RE1-SS have some.
+    timed = frame.dropna(subset="time").astype({"time": "int64"})
+    by_time = timed.drop_duplicates("time", keep="last").set_index("time").sort_index()
     if by_time.index[0] > start or by_time.index[-1] < end:
         raise CaseError(f"window {start}..{end} is outside {by_time.index[0]}..{by_time.index[-1]}")
-    values = rename_columns(by_time)
-    if missing := sorted(set(COLUMNS) - set(values.columns)):
+    values = rename_columns(by_time, system)
+    if missing := sorted(set(system.columns) - set(values.columns)):
         raise CaseError(f"missing columns: {', '.join(missing)}")
-    values = values[list(COLUMNS)].astype("float64").replace([np.inf, -np.inf], np.nan)
+    values = values[list(system.columns)].astype("float64").replace([np.inf, -np.inf], np.nan)
     # Fill before cutting, so the first second can use the past. Never the future.
     seconds = pd.RangeIndex(int(by_time.index[0]), end + 1)
     window = values.reindex(seconds).ffill(limit=MAX_FILL_S).loc[start:end]

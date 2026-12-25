@@ -169,7 +169,7 @@ The graph ends with recommendations in the state `pending`. A person decides thr
 | F. Root cause | Tool-using reasoning loop | **Yes** |
 | G. Remediation | Chooses approved actions by ID and gives a reason; cannot change their text | **Yes**, in the same call as the summary |
 | H. Report | Built from the database on request; the model writes the summary | **Yes**, see above |
-| I. Evaluation | Deterministic scorers, run offline outside this graph | Judge for unsupported claims only |
+| I. Evaluation | Deterministic scorers, run offline outside this graph; a person judges a sample of the explanations | No |
 
 History retrieval runs *after* the analyzers because its query is built from what they find.
 
@@ -187,7 +187,7 @@ All variants receive the same incidents and the same statistical evidence, so a 
 | `llm_hybrid_rag` | Yes | Vector and BM25 with rank fusion and reranking, once, before reasoning |
 | `llm_agentic_rag` | Yes | The model decides when to search, and with which query |
 
-`search_similar_incidents` is therefore offered to the model only in `llm_agentic_rag`. The API uses `statistical` unless a request names another variant. Which variant becomes the default is decided when they have been compared.
+`search_similar_incidents` is therefore offered to the model only in `llm_agentic_rag`. The API uses `statistical` unless a request names another variant. It becomes the default only if it is significantly better on both test sets ([evaluation plan](docs/06-evaluation.md)).
 
 ## 4. Low-level design
 
@@ -502,7 +502,7 @@ All paths start with `/api/v1`. Errors use RFC 9457 problem details with a `requ
 | POST `/incidents/{id}/recommendations/{id}/decision` | Engineer | 7 | Approve or reject, once (added to the requested list) |
 | GET `/incidents/{id}/report` | Viewer | 7 | Report JSON |
 | POST `/incidents/{id}/feedback` | Engineer | 7 | 201 |
-| POST `/evaluations/run` | Admin | 10 | 202 |
+| ~~POST `/evaluations/run`~~ | | | Not built: evaluations need labels and money, so they are commands ([decision 56](docs/decisions.md)) |
 | GET `/evaluations/results` | Viewer | 9 | Stored results with intervals |
 | GET `/analytics` | Viewer | 9 | Dashboard totals |
 

@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pandas as pd
 
-_DATA = re.compile(r"RE1-OB/(?P<service>[a-z]+)_(?P<fault>[a-z]+)/(?P<repetition>\d+)/data\.csv")
+# RE1-SS has hundreds of raw columns in `data.csv`. Its `simple_data.csv` has the few that
+# RE1-OB has, under the same names.
+_FILES = {"RE1-OB": "data.csv", "RE1-SS": "simple_data.csv"}
 
 
 @dataclass(frozen=True)
@@ -25,12 +27,16 @@ class RawCase:
 
 def read_cases(archive: Path) -> Iterator[RawCase]:
     """Yield one case at a time, so that only one is held in memory."""
+    dataset, wanted = archive.stem, _FILES[archive.stem]
+    # An allowlist: any other file, such as one naming the root cause, is ignored.
+    pattern = re.compile(
+        rf"{dataset}/(?P<service>[a-z]+)_(?P<fault>[a-z]+)/(?P<repetition>\d+)/{re.escape(wanted)}"
+    )
     with zipfile.ZipFile(archive) as bundle:
         for name in sorted(bundle.namelist()):
-            # An allowlist: any other file, such as one naming the root cause, is ignored.
-            if (match := _DATA.fullmatch(name)) is None:
+            if (match := pattern.fullmatch(name)) is None:
                 continue
-            source = name.removesuffix("/data.csv")
+            source = name.removesuffix(f"/{wanted}")
             with bundle.open(name) as file:
                 frame = pd.read_csv(file)
             yield RawCase(

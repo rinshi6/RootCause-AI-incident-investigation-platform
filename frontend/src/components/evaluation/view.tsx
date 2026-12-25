@@ -104,8 +104,22 @@ const accuracy = {
 const inTopThree = { name: "In the top 3", cell: (row: { ac3: number }) => percent(row.ac3) };
 const reciprocalRank = { name: "MRR", cell: (row: { mrr: number }) => decimals(row.mrr) };
 
-const splitNote = (split: string) =>
-  split === "development" ? "used to design the methods" : "kept to check the design";
+const SPLIT_NOTES: Record<string, string> = {
+  development: "used to design the methods",
+  validation: "kept to check the design",
+  test: "scored once, after all methods were final",
+};
+
+/** Test cases have one comparison that was planned before any result was known. */
+const chance = {
+  name: "p-value",
+  cell: (row: { p_value?: number | null }) =>
+    row.p_value == null ? "–" : row.p_value < 0.001 ? "< 0.001" : row.p_value.toFixed(3),
+};
+const chanceNote = (split: string, other: string) =>
+  split === "test"
+    ? ` A p-value below 0.05 means that the difference from ${other} is probably not chance.`
+    : "";
 
 export function EvaluationView() {
   const { data, error, refetch } = useQuery({
@@ -125,17 +139,18 @@ export function EvaluationView() {
       {!data && <Loading className="h-96" />}
       {data?.models.map((run) => (
         <Section
-          key={`${run.ran_at} ${run.split}`}
-          title={`Model investigations: ${run.cases} ${run.split} cases`}
-          note={`${run.model}, ${dateTime(run.ran_at)}. These cases were ${splitNote(run.split)}.`}
+          key={`${run.ran_at} ${run.dataset} ${run.split}`}
+          title={`Model investigations: ${run.cases} ${run.split} ${run.cases === 1 ? "case" : "cases"} of ${words(run.dataset)}`}
+          note={`${run.model}, ${dateTime(run.ran_at)}. These cases were ${SPLIT_NOTES[run.split]}.${chanceNote(run.split, words("statistical"))}`}
         >
           <Scores
-            label={`Model results, ${run.split}, ${dateTime(run.ran_at)}`}
+            label={`Model results, ${words(run.dataset)}, ${run.split}, ${dateTime(run.ran_at)}`}
             rows={run.variants}
             main={accuracy}
             columns={[
               inTopThree,
               reciprocalRank,
+              ...(run.split === "test" ? [chance] : []),
               { name: "Cost of the run", cell: (row) => dollars(row.cost_usd) },
               { name: "Typical time", cell: (row) => seconds(row.median_seconds) },
             ]}
@@ -144,15 +159,15 @@ export function EvaluationView() {
       ))}
       {data?.statistics.map((run) => (
         <Section
-          key={run.split}
-          title={`Statistical methods: ${run.cases} ${run.split} cases`}
-          note={`These cases were ${splitNote(run.split)}.`}
+          key={`${run.dataset} ${run.split}`}
+          title={`Statistical methods: ${run.cases} ${run.split} ${run.cases === 1 ? "case" : "cases"} of ${words(run.dataset)}`}
+          note={`These cases were ${SPLIT_NOTES[run.split]}.${chanceNote(run.split, words("sustained_shift"))}`}
         >
           <Scores
-            label={`Statistical results, ${run.split}`}
+            label={`Statistical results, ${words(run.dataset)}, ${run.split}`}
             rows={run.methods}
             main={accuracy}
-            columns={[inTopThree, reciprocalRank]}
+            columns={[inTopThree, reciprocalRank, ...(run.split === "test" ? [chance] : [])]}
           />
         </Section>
       ))}

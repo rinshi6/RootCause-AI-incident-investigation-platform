@@ -13,8 +13,7 @@ from rootcause.processing.build import build
 from rootcause.processing.leakage import SERVICE_LIMIT, check
 from rootcause.processing.manifest import verify
 from rootcause.processing.profile import profile
-
-DATASET = "re1-ob"  # the only one with a converter so far
+from rootcause.processing.systems import SYSTEMS
 
 
 def main() -> int:
@@ -23,15 +22,20 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     download = commands.add_parser("download", help="download an archive and check its MD5")
     download.add_argument("dataset", choices=sorted(ARCHIVES))
-    commands.add_parser("profile", help=f"describe the raw {DATASET} archive")
-    commands.add_parser("build", help=f"convert {DATASET} to label-free Parquet")
-    commands.add_parser("check", help="verify the processed files and test for leakage")
+    for name, text in {
+        "profile": "describe the raw archive",
+        "build": "convert the archive to label-free Parquet",
+        "check": "verify the processed files and test for leakage",
+    }.items():
+        command = commands.add_parser(name, help=text)
+        command.add_argument("dataset", nargs="?", choices=sorted(SYSTEMS), default="re1-ob")
     args = parser.parse_args()
     data: Path = args.data_dir
-    raw, processed, evaluation = data / "raw", data / "processed" / DATASET, data / "eval" / DATASET
+    dataset: str = args.dataset
+    raw, processed, evaluation = data / "raw", data / "processed" / dataset, data / "eval" / dataset
 
     if args.command == "download":
-        print(fetch(ARCHIVES[args.dataset], raw))
+        print(fetch(ARCHIVES[dataset], raw))
         return 0
 
     if args.command == "check":
@@ -42,16 +46,16 @@ def main() -> int:
         print(f"fault type, for information only:   {accuracy['fault_type']:.2f}")
         return int(service > SERVICE_LIMIT)
 
-    archive = ARCHIVES[DATASET]
+    archive, system = ARCHIVES[dataset], SYSTEMS[dataset]
     cases = read_cases(fetch(archive, raw))
     if args.command == "profile":
-        report = json.dumps(profile(cases), indent=2)
+        report = json.dumps(profile(cases, system), indent=2)
         evaluation.mkdir(parents=True, exist_ok=True)
         (evaluation / "profile.json").write_text(report + "\n", "utf-8", newline="\n")
         print(report)
         return 0
 
-    rejected = build(DATASET, archive.md5, cases, data)
+    rejected = build(dataset, archive.md5, cases, data, system)
     print(f"wrote {verify(processed)} cases to {processed}, rejected {len(rejected)}")
     for reason in rejected:
         print(f"  {reason}")

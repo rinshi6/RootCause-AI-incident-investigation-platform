@@ -5,7 +5,6 @@ from collections.abc import Sequence
 from itertools import pairwise
 
 import numpy as np
-from scipy.stats import binomtest
 
 
 def rank_of(answer: str, ranking: Sequence[str]) -> int | None:
@@ -53,17 +52,25 @@ def grouped_interval(hits: Sequence[float], groups: Sequence[str]) -> tuple[floa
     return float(low), float(high)
 
 
-def paired_p_value(first: Sequence[bool], second: Sequence[bool]) -> float:
-    """Exact McNemar test: could the two methods be equally good on these same cases?
+def paired_p_value(first: Sequence[bool], second: Sequence[bool], groups: Sequence[str]) -> float:
+    """Exact permutation test: could the two methods be equally good on these same cases?
 
-    Only cases where exactly one method is right say anything about the difference.
-    Repetitions are treated as independent, so the real evidence is weaker than it looks.
+    If they were, swapping them within an experiment would change nothing. So every way to
+    swap whole experiments is counted, and the result is the share that differs at least as
+    much as what was observed. With one case per experiment this is McNemar's test.
     """
-    only_first = sum(a and not b for a, b in zip(first, second, strict=True))
-    only_second = sum(b and not a for a, b in zip(first, second, strict=True))
-    if only_first + only_second == 0:
-        return 1.0
-    return float(binomtest(only_first, only_first + only_second).pvalue)
+    differences: dict[str, int] = {}
+    for a, b, group in zip(first, second, groups, strict=True):
+        differences[group] = differences.get(group, 0) + int(a) - int(b)
+    shares = {0: 1.0}  # of all swaps so far, by the total difference they give
+    for difference in differences.values():
+        swapped: dict[int, float] = {}
+        for total, share in shares.items():
+            for result in (total + difference, total - difference):
+                swapped[result] = swapped.get(result, 0.0) + share / 2
+        shares = swapped
+    observed = abs(sum(differences.values()))
+    return min(1.0, sum(share for total, share in shares.items() if abs(total) >= observed))
 
 
 def precision_recall_f1(

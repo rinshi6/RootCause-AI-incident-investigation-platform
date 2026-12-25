@@ -20,6 +20,10 @@ router = APIRouter(tags=["analytics"])
 _STAMP = re.compile(r"(\d{8}-\d{6})$")
 # The first model runs used these names, before there were several variants.
 _OLD_NAMES = {"model": "llm_no_rag", "statistics": "statistical"}
+# The comparisons that docs/06-evaluation.md planned in advance. Other p-values are not shown,
+# because with enough comparisons one of them always looks like a discovery.
+_PLANNED_STATISTICS = "baro"
+_TEST = "test"
 
 
 class DayOut(BaseModel):
@@ -51,6 +55,9 @@ class Score(BaseModel):
     ac1_interval: tuple[float, float] = Field(description="95% interval")
     ac3: float
     mrr: float
+    p_value: float | None = Field(
+        default=None, description="Only for a comparison on test cases that was planned in advance"
+    )
 
 
 class VariantScore(Score):
@@ -59,12 +66,14 @@ class VariantScore(Score):
 
 
 class StatisticsRun(BaseModel):
+    dataset: str
     split: str
     cases: int
     methods: list[Score]
 
 
 class ModelRun(BaseModel):
+    dataset: str
     split: str
     model: str
     cases: int
@@ -95,7 +104,9 @@ class EvaluationsOut(BaseModel):
     retrieval: list[RetrievalRun] = Field(description="Newest first")
 
 
-def _ran_at(path: Path) -> datetime:
+def _ran_at(path: Path, content: dict[str, Any]) -> datetime:
+    if "ran_at" in content:
+        return datetime.fromisoformat(content["ran_at"])
     found = _STAMP.search(path.stem)
     if found is None:
         raise ValueError("the name has no time")
@@ -105,14 +116,24 @@ def _ran_at(path: Path) -> datetime:
 def _statistics(content: dict[str, Any]) -> list[StatisticsRun]:
     return [
         StatisticsRun(
+            dataset=content["dataset"],
             split=split,
             cases=content[split]["cases"],
             methods=[
-                Score.model_validate({"name": name} | method["onset_detected"])
+                Score.model_validate(
+                    {"name": name}
+                    | method["onset_detected"]
+                    | (
+                        {"p_value": method["onset_detected"]["p_value_vs_sustained_shift"]}
+                        if split == _TEST and name == _PLANNED_STATISTICS
+                        else {}
+                    )
+                )
                 for name, method in content[split]["methods"].items()
             ],
         )
-        for split in ("development", "validation")
+        for split in ("development", "validation", _TEST)
+        if split in content and isinstance(content[split], dict)
     ]
 
 
@@ -125,16 +146,23 @@ def _model_run(path: Path, content: dict[str, Any]) -> ModelRun:
             new: results[name] | (shared if name == "model" else {})
             for name, new in _OLD_NAMES.items()
         }
+    planned = content["split"] == _TEST
     return ModelRun(
+        dataset=content["dataset"],
         split=content["split"],
         model=content["model"],
         cases=content["results"]["cases"] if old else content["cases"],
-        ran_at=_ran_at(path),
+        ran_at=_ran_at(path, content),
         variants=[
             VariantScore.model_validate(
                 {"cost_usd": 0, "median_seconds": scores.get("seconds", {}).get("median")}
                 | {key: value for key, value in scores.items() if key != "seconds"}
                 | {"name": name}
+                | (
+                    {"p_value": scores["p_value_vs_statistical"]}
+                    if planned and name != _OLD_NAMES["statistics"]
+                    else {}
+                )
             )
             for name, scores in results.items()
         ],
@@ -146,7 +174,7 @@ def _retrieval_run(path: Path, content: dict[str, Any]) -> RetrievalRun:
         split=content["split"],
         queries=content["queries"],
         k=content["k"],
-        ran_at=_ran_at(path),
+        ran_at=_ran_at(path, content),
         methods=[
             SearchScore.model_validate({"name": name, "ndcg_interval": (0, 0)} | scores)
             for name, scores in content["results"].items()
@@ -160,11 +188,11 @@ def read_evaluations(directory: Path) -> EvaluationsOut:
     for path in sorted(directory.glob("*.json")):
         try:
             content = json.loads(path.read_text("utf-8"))
-            if path.stem.startswith("model-"):
+            if path.stem.startswith(("model-", "final-model-")):
                 found.models.append(_model_run(path, content))
             elif path.stem.startswith("retrieval-"):
                 found.retrieval.append(_retrieval_run(path, content))
-            elif path.stem.endswith("-canonical"):
+            elif path.stem.endswith("-canonical") or path.stem.startswith("final-statistics-"):
                 found.statistics += _statistics(content)
         except (ValueError, KeyError, TypeError) as error:
             log.warning("evaluation_file_skipped", file=path.name, error_type=type(error).__name__)
