@@ -34,7 +34,8 @@ class Investigation(Row, Base):
     variant: Mapped[str]
     observed_until: Mapped[datetime]
     cost_limit_usd: Mapped[Decimal] = mapped_column(Numeric(10, 4))
-    cost_usd: Mapped[Decimal] = mapped_column(Numeric(10, 4), server_default="0")
+    # The sum of `api_usage`, changed in the same transactions.
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default="0")
     status: Mapped[str] = mapped_column(server_default="queued")
     attempts: Mapped[int] = mapped_column(server_default="0")
     lease_until: Mapped[datetime | None]
@@ -74,3 +75,32 @@ class RootCausePrediction(Row, Base):
     rank: Mapped[int]
     service_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("services.id"))
     score: Mapped[float]
+
+
+class ApiCall(Row, Base):
+    """One attempt to call a model. `reserved` also means that the outcome is unknown."""
+
+    __tablename__ = "api_usage"
+    __table_args__ = (
+        CheckConstraint("status IN ('reserved', 'completed', 'rejected')", name="status"),
+        CheckConstraint("cost_usd >= 0", name="cost"),
+        CheckConstraint(
+            "(status = 'completed') = (input_tokens IS NOT NULL AND output_tokens IS NOT NULL)",
+            name="tokens",
+        ),
+    )
+
+    investigation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("investigations.id"), index=True)
+    step: Mapped[str]
+    model: Mapped[str]
+    prompt_version: Mapped[str]
+    status: Mapped[str]
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
+    finished_at: Mapped[datetime | None]
+    response_id: Mapped[str | None]
+    duration_ms: Mapped[int | None]
+    input_tokens: Mapped[int | None]
+    cached_tokens: Mapped[int | None]
+    cache_write_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    reasoning_tokens: Mapped[int | None]

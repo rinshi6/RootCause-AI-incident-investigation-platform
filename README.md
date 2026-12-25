@@ -2,7 +2,7 @@
 
 Evidence-backed root cause analysis for microservice incidents. Statistics find the anomalies, a language model explains them, and every claim must cite evidence that code can check.
 
-**Status:** early development. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Investigations rank suspected services with statistics only; the language model is not connected yet. First results, with their limits, are in [Statistical anomaly detection](docs/04-anomaly-detection.md).
+**Status:** early development. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Investigations rank suspected services with statistics only; the OpenAI client is built and limits its own spending, but investigations do not use it yet. First results, with their limits, are in [Statistical anomaly detection](docs/04-anomaly-detection.md).
 
 ## Run it locally
 
@@ -33,6 +33,8 @@ uv run python -m rootcause.manage create-user you@example.com --role admin
 uv run python -m rootcause           # http://127.0.0.1:8000/docs
 uv run python -m rootcause.worker    # in a second terminal
 ```
+
+An OpenAI key is optional. With `OPENAI_API_KEY` in `.env`, `uv run python -m rootcause.llm` shows what a small test call would cost, and `--pay` makes it.
 
 ## Checks
 

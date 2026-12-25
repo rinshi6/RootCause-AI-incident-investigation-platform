@@ -9,6 +9,7 @@ dependencies = [
     "argon2-cffi>=25.1",
     "fastapi>=0.168",
     "numpy>=2.5",
+    "openai>=3.76",
     "pandas>=3.1",
     "psycopg[binary]>=3.3",
     "pyarrow>=27",
@@ -77,15 +78,23 @@ file_template = "%%(rev)s_%%(slug)s"
 
 [tool.importlinter]
 root_package = "rootcause"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Modules depend downwards only"
 type = "layers"
-layers = ["api | worker | manage", "investigation", "incidents | anomaly", "identity", "core"]
+layers = ["api | worker | manage", "investigation", "incidents | anomaly | llm", "identity", "core"]
 containers = ["rootcause"]
 
 [[tool.importlinter.contracts]]
 name = "Inference code cannot reach labels or raw data"
 type = "forbidden"
-source_modules = ["rootcause.api", "rootcause.worker", "rootcause.investigation", "rootcause.incidents", "rootcause.anomaly", "rootcause.identity", "rootcause.models"]
+source_modules = ["rootcause.api", "rootcause.worker", "rootcause.investigation", "rootcause.incidents", "rootcause.anomaly", "rootcause.llm", "rootcause.identity", "rootcause.models"]
 forbidden_modules = ["rootcause.evaluation", "rootcause.ingestion", "rootcause.manage"]
+
+[[tool.importlinter.contracts]]
+name = "Only llm talks to OpenAI, so that every call is paid from a ledger"
+type = "forbidden"
+source_modules = ["rootcause.api", "rootcause.worker", "rootcause.manage", "rootcause.investigation", "rootcause.incidents", "rootcause.anomaly", "rootcause.identity", "rootcause.core", "rootcause.evaluation", "rootcause.ingestion", "rootcause.processing"]
+forbidden_modules = ["openai"]
+allow_indirect_imports = true

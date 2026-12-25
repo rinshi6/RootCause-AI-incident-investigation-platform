@@ -1,6 +1,6 @@
 # Architecture decisions
 
-Each entry records the choice, the reason, and what would change it. Entries 1 to 15 were **accepted** on 2026-12-24, and entries 16 to 18 on 2026-12-25 after the dataset was re-checked. Entries 19 to 22 were made while building Phase 4, and entries 23 to 26 while building Phase 5. Both groups are open for review.
+Each entry records the choice, the reason, and what would change it. Entries 1 to 15 were **accepted** on 2026-12-24, and entries 16 to 18 on 2026-12-25 after the dataset was re-checked. Entries 19 to 22 were made while building Phase 4, entries 23 to 26 while building Phase 5, and entries 27 to 31 while building Phase 6. All three groups are open for review.
 
 | # | Decision | Alternatives | Why | Reconsider when |
 |---|---|---|---|---|
@@ -30,6 +30,11 @@ Each entry records the choice, the reason, and what would change it. Entries 1 t
 | 24 | Find the onset from the most unusual metric at each second | The average of all metrics; the ruptures package | An average hides a fault in a single metric; one best step needs ten lines and no dependency | An incident has several separate onsets |
 | 25 | Confidence intervals draw whole experiments, not cases | Wilson interval, plain bootstrap | Five repetitions of one experiment succeed or fail together | Cases are truly independent |
 | 26 | Abstain below a score of 12 | Always name a suspect | Some service is always the most unusual, even on a normal day | Data from a second system shows a different normal level |
+| 27 | Reserve the highest possible cost before every attempt, in the database, and settle afterwards | Add up costs after each call | Checking afterwards is too late; reservations also hold for parallel steps, timeouts and crashes | Reservations block useful calls too often |
+| 28 | Bound the input by its size in bytes | A tokenizer; OpenAI's token counting endpoint | Always on the safe side, instant, and right for every model; about four times too high for English | Same as 27; the counting endpoint is then the next step |
+| 29 | One retry loop of our own, with the SDK's retries off | SDK retries | Each attempt may cost money, so the ledger must see each one | The SDK offers a hook for every attempt |
+| 30 | Tests replace the network, not the model client | A fake client class | Retries, headers and response parsing are where mistakes happen, and a fake class would skip them | Not expected |
+| 31 | The prompt version is a hash of the instructions and the answer schema | Version numbers kept by hand | Nobody can forget to raise it | Not expected |
 
 ## Technology introduced later, and the trigger
 

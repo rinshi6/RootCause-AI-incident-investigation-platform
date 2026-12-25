@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design, partly built. The RE1-OB data pipeline, the database, the API for incidents, the worker and the statistical analysis exist so far. There are no model calls yet. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
+Status: design, partly built. The RE1-OB data pipeline, the database, the API for incidents, the worker and the statistical analysis exist so far. The OpenAI client with its spending limit is ready, but investigations do not call a model yet. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
 
 ## 1. Principles
 
@@ -252,17 +252,21 @@ class TelemetryStore(Protocol):
     def metrics(self, case_id: str, services: list[str], start: int, end: int) -> pd.DataFrame: ...
 
 
-class LanguageModel(Protocol):
-    async def respond(
-        self, request: ModelRequest
-    ) -> ModelResult: ...  # result includes tokens and cost
+class ModelClient:
+    async def respond[T: BaseModel](self, request: ModelRequest[T], ledger: Ledger) -> T: ...
+
+
+class Ledger(Protocol):  # one implementation per investigation, one in memory
+    async def reserve(self, call: PlannedCall) -> uuid.UUID: ...
+    async def settle(self, call_id: uuid.UUID, receipt: Receipt) -> None: ...
+    async def release(self, call_id: uuid.UUID) -> None: ...
 
 
 class Retriever(Protocol):
     async def search(self, query: RetrievalQuery, k: int) -> list[RetrievedIncident]: ...
 ```
 
-`LanguageModel` has two implementations: the OpenAI client and a recorded fake. Tests and CI therefore cost nothing.
+There is one model client. Tests replace the network below the OpenAI SDK instead of the client, so they cost nothing and still cover retries and response parsing.
 
 ### Tools offered to the model
 
@@ -289,7 +293,9 @@ class Retriever(Protocol):
 | Analyzer times out (20 s) | Record the error, continue, list the gap in the report |
 | Model rate limit or 5xx | Up to 3 retries with exponential backoff and jitter |
 | Repeated model failure | Circuit breaker opens; statistical fallback |
-| Budget would be exceeded | Checked **before** each call using the maximum output tokens; finish with fallback |
+| Budget would be exceeded | The highest possible cost is reserved **before** each attempt; finish with fallback |
+| Call times out | Its reservation stays, because the provider may have charged for it |
+| Billing or key problem | Not retried; statistical fallback |
 | Worker crash | Lease expires; another worker resumes from the LangGraph checkpoint |
 | Duplicate request | `Idempotency-Key` returns the existing investigation |
 
@@ -314,7 +320,7 @@ erDiagram
   INVESTIGATIONS ||--o{ ANOMALIES : finds
   INVESTIGATIONS ||--o{ AGENT_EXECUTIONS : runs
   AGENT_EXECUTIONS ||--o{ AGENT_TOOL_CALLS : makes
-  AGENT_EXECUTIONS ||--o{ API_USAGE : bills
+  INVESTIGATIONS ||--o{ API_USAGE : pays
   INVESTIGATIONS ||--o{ EVIDENCE : collects
   INVESTIGATIONS ||--o{ ROOT_CAUSE_PREDICTIONS : produces
   ROOT_CAUSE_PREDICTIONS ||--o{ PREDICTION_EVIDENCE : cites
@@ -426,7 +432,7 @@ erDiagram
   }
 ```
 
-The three metadata tables requested for logs, metrics and traces are combined in `telemetry_files`, separated by `kind`, because their columns are the same. Cost tracking is a view over `api_usage`, so totals cannot drift from the calls.
+The three metadata tables requested for logs, metrics and traces are combined in `telemetry_files`, separated by `kind`, because their columns are the same. `investigations.cost_usd` is the total of `api_usage` and changes in the same transactions, so it cannot drift from the calls.
 
 **Main columns of the remaining tables.** Every table also has `id` and `created_at`. Exact types are fixed by the Phase 4 migrations.
 
@@ -439,7 +445,7 @@ The three metadata tables requested for logs, metrics and traces are combined in
 | `anomalies` | `investigation_id`, `service_id`, `metric`, `detector`, `score`, `baseline`, `observed`, `first_seen_at` |
 | `agent_executions` | `investigation_id`, `node`, `status`, `attempt`, `started_at`, `finished_at`, `error_type` |
 | `agent_tool_calls` | `agent_execution_id`, `tool`, `arguments`, `status`, `duration_ms` |
-| `api_usage` | `agent_execution_id`, `model`, input, cached, cache-write and output tokens, `cost_usd` |
+| `api_usage` | `investigation_id`, `step`, `model`, `prompt_version`, `status` (reserved, completed or rejected), input, cached, cache-write, output and reasoning tokens, `cost_usd`, `duration_ms`, `response_id` |
 | `prediction_evidence` | `prediction_id`, `evidence_id`, `role` (supporting or contradicting) |
 | `recommendations` | `investigation_id`, `runbook_id`, `action`, `risk`, `verification`, `rollback`, `approval_status`, `approved_by` |
 | `human_feedback` | `investigation_id`, `user_id`, `verdict`, `corrected_service_id`, `comment` |
@@ -565,7 +571,7 @@ rootcause-ai/
 │   │   ├── identity/         users, tokens, audit log
 │   │   ├── incidents/        incidents, telemetry reader, replay clock
 │   │   ├── investigation/    graph, nodes, tools, verifier, prompts/
-│   │   ├── llm/              OpenAI client, budget, fake client
+│   │   ├── llm/              OpenAI client, prices, spending ledger
 │   │   ├── retrieval/        chunking, embeddings, BM25, fusion
 │   │   ├── remediation/      runbook selection
 │   │   ├── review/           feedback

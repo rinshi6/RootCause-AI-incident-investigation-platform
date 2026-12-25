@@ -6,8 +6,8 @@
 | 2. Environment and repository | Done |
 | 3. Dataset processing | Done |
 | 4. Database and backend | Done |
-| 5. Statistical anomaly detection | Done locally; CI not run |
-| 6. OpenAI integration | Not started |
+| 5. Statistical anomaly detection | Done |
+| 6. OpenAI integration | Done locally with simulated replies; CI and a real call are open |
 | 7. LangGraph workflow | Not started |
 | 8. Retrieval | Not started |
 | 9. Frontend | Not started |
@@ -75,6 +75,19 @@
 - [x] Real API and worker processes complete 30 investigations; the typical one takes 0.04 s
 - [x] 60 unit, 4 dataset and 34 integration tests pass locally
 - [x] Phase guide: [docs/learning/phase-05.md](docs/learning/phase-05.md)
+- [x] CI passes on GitHub (2026-12-25)
+
+## Phase 6
+
+- [x] Current models, prices, error codes and retry rules read in the official documentation (2026-12-25)
+- [x] Answers are validated; cut-off, malformed and refused answers become clear errors
+- [x] Retries tested with simulated 429, 500, 503 and timeouts; billing errors are not retried
+- [x] An investigation cannot exceed its limit, also with parallel calls, timeouts and a replaced worker
+- [x] Tokens, cost, duration and prompt version of every attempt are stored
+- [x] Tests replace the API key and the network, so neither they nor CI can make a paid call
+- [x] 85 unit, 4 dataset and 38 integration tests pass locally
+- [x] Phase guide: [docs/learning/phase-06.md](docs/learning/phase-06.md)
+- [ ] One real call with `uv run python -m rootcause.llm --pay` (at most $0.003)
 - [ ] CI passes on GitHub
 
 ## Known gaps

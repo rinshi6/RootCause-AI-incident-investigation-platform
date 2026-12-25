@@ -82,7 +82,7 @@ The 550 runs are 8 rounds of 25 validation cases (200), 4 LLM variants on 50 tes
 
 Set aside **$60**, which covers token use at twice the estimate. Set a hard monthly limit in the OpenAI dashboard as well as in the code. The default limit of $0.05 per investigation suits Luna; Terra and Sol runs need a higher limit set explicitly.
 
-Ways to reduce it: develop against the recorded fake client, cache responses by request hash, and use the Batch tier, listed at half price in the models compared, for the single-call variants. Multi-turn tool loops do not suit batch processing.
+Ways to reduce it: develop against simulated replies, cache responses by request hash, and use the Batch tier, listed at half price in the models compared, for the single-call variants. Multi-turn tool loops do not suit batch processing.
 
 **Model choice.** Default to `gpt-6-luna` and move up only if the evaluation shows a gain. Model names belong in environment variables, since models get retired.
 

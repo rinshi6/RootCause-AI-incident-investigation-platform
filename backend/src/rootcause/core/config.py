@@ -49,6 +49,8 @@ class Settings(DatabaseSettings):
     processed_dir: Path = Path("data/processed")
 
     openai_api_key: SecretStr | None = None
+    openai_model: str = "gpt-6-luna"
+    openai_effort: Literal["none", "low", "medium", "high"] = "low"
 
     @model_validator(mode="after")
     def reject_example_secrets(self) -> Self:
