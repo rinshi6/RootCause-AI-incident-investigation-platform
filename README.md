@@ -2,7 +2,7 @@
 
 Evidence-backed root cause analysis for microservice incidents. Statistics find the anomalies, a language model explains them, and every claim must cite evidence that code can check.
 
-**Status:** early development. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). No accuracy results are published yet.
+**Status:** early development. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Investigations rank suspected services with statistics only; the language model is not connected yet. First results, with their limits, are in [Statistical anomaly detection](docs/04-anomaly-detection.md).
 
 ## Run it locally
 
@@ -50,6 +50,7 @@ uv run pytest -m integration         # needs the containers
 
 - [Requirements](docs/01-requirements.md)
 - [Dataset analysis and leakage controls](docs/02-dataset-analysis.md)
+- [Statistical anomaly detection: methods and results](docs/04-anomaly-detection.md)
 - [Architecture](ARCHITECTURE.md) and [decisions](docs/decisions.md)
 - [Roadmap and cost](docs/03-roadmap.md)
 - [Learning guide](docs/learning/)
@@ -62,4 +63,5 @@ This project uses [RCAEval](https://zenodo.org/records/14590730) by Pham et al.,
 uv run python -m rootcause.processing download re1-ob
 uv run python -m rootcause.processing build
 uv run python -m rootcause.processing check
+uv run python -m rootcause.evaluation        # compare the statistical methods
 ```

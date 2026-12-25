@@ -190,6 +190,13 @@ async def service_names(session: AsyncSession, project_id: uuid.UUID) -> list[st
     return list(await session.scalars(query))
 
 
+async def service_ids(session: AsyncSession, project_id: uuid.UUID) -> dict[str, uuid.UUID]:
+    rows = await session.execute(
+        select(Service.name, Service.id).where(Service.project_id == project_id)
+    )
+    return {name: service_id for name, service_id in rows}
+
+
 async def metrics_file(session: AsyncSession, incident_id: uuid.UUID) -> TelemetryFile:
     file = await session.scalar(
         select(TelemetryFile).where(

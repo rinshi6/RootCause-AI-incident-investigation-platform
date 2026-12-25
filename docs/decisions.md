@@ -1,6 +1,6 @@
 # Architecture decisions
 
-Each entry records the choice, the reason, and what would change it. Entries 1 to 15 were **accepted** on 2026-12-24, and entries 16 to 18 on 2026-12-25 after the dataset was re-checked. Entries 19 to 22 were made while building Phase 4 and are open for review.
+Each entry records the choice, the reason, and what would change it. Entries 1 to 15 were **accepted** on 2026-12-24, and entries 16 to 18 on 2026-12-25 after the dataset was re-checked. Entries 19 to 22 were made while building Phase 4, and entries 23 to 26 while building Phase 5. Both groups are open for review.
 
 | # | Decision | Alternatives | Why | Reconsider when |
 |---|---|---|---|---|
@@ -26,6 +26,10 @@ Each entry records the choice, the reason, and what would change it. Entries 1 t
 | 20 | Workers have no shutdown procedure | Handling stop signals | Crash recovery must work anyway, so it is the only path and is tested by killing a process | Repeating work becomes expensive (model calls); the checkpoints of Phase 7 address that |
 | 21 | Rate limits are skipped while Redis is down | Refuse all requests | Losing the cache must not stop the product; every skipped check is logged | The API is reachable from the internet |
 | 22 | Tables are created by the phase that first uses them | All tables at once | An unused table is a guess that later needs a migration anyway | Not expected |
+| 23 | Rank with `SustainedShift` (median distance, spread of at least 10% of the usual level) | IQR, BARO, a combination of methods | Clearly best on development, not worse on validation, and explained in one sentence | Phase 10 shows another method ahead on the test cases |
+| 24 | Find the onset from the most unusual metric at each second | The average of all metrics; the ruptures package | An average hides a fault in a single metric; one best step needs ten lines and no dependency | An incident has several separate onsets |
+| 25 | Confidence intervals draw whole experiments, not cases | Wilson interval, plain bootstrap | Five repetitions of one experiment succeed or fail together | Cases are truly independent |
+| 26 | Abstain below a score of 12 | Always name a suspect | Some service is always the most unusual, even on a normal day | Data from a second system shows a different normal level |
 
 ## Technology introduced later, and the trigger
 

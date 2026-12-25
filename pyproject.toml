@@ -18,6 +18,7 @@ dependencies = [
     "python-multipart>=0.0.37",
     "redis>=8.2",
     "scikit-learn>=1.10",
+    "scipy>=1.17",
     "sqlalchemy[asyncio]>=2.1",
     "structlog>=26.1",
     "uvicorn>=0.58",
@@ -67,7 +68,7 @@ files = ["backend/src", "backend/tests"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["pyarrow.*", "sklearn.*"]
+module = ["pyarrow.*", "scipy.*", "sklearn.*"]
 ignore_missing_imports = true
 
 [tool.alembic]
@@ -80,11 +81,11 @@ root_package = "rootcause"
 [[tool.importlinter.contracts]]
 name = "Modules depend downwards only"
 type = "layers"
-layers = ["api | worker | manage", "investigation", "incidents", "identity", "core"]
+layers = ["api | worker | manage", "investigation", "incidents | anomaly", "identity", "core"]
 containers = ["rootcause"]
 
 [[tool.importlinter.contracts]]
 name = "Inference code cannot reach labels or raw data"
 type = "forbidden"
-source_modules = ["rootcause.api", "rootcause.worker", "rootcause.investigation", "rootcause.incidents", "rootcause.identity", "rootcause.models"]
+source_modules = ["rootcause.api", "rootcause.worker", "rootcause.investigation", "rootcause.incidents", "rootcause.anomaly", "rootcause.identity", "rootcause.models"]
 forbidden_modules = ["rootcause.evaluation", "rootcause.ingestion", "rootcause.manage"]

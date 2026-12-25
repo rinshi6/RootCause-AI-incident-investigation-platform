@@ -50,7 +50,10 @@ def admin() -> Iterator[AdminSettings]:
 def processed_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
     directory = tmp_path_factory.mktemp("data")
     names = ("adservice_cpu/1", "cartservice_mem/2", "currencyservice_loss/3")
-    build("demo", "md5", [raw_case(f"RE1-OB/{name}") for name in names], directory)
+    cases = [raw_case(f"RE1-OB/{name}") for name in names]
+    for case in cases:  # whatever the label says, the visible fault is always this one
+        case.frame.loc[case.frame["time"] >= case.onset, "cartservice_cpu"] += 100_000
+    build("demo", "md5", cases, directory)
     return directory / "processed"
 
 

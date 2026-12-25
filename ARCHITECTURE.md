@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design, partly built. The RE1-OB data pipeline, the database, the API for incidents and the worker exist so far. The worker checks telemetry but does not analyze it yet. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
+Status: design, partly built. The RE1-OB data pipeline, the database, the API for incidents, the worker and the statistical analysis exist so far. There are no model calls yet. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
 
 ## 1. Principles
 
@@ -357,8 +357,9 @@ erDiagram
     uuid investigation_id FK
     int rank
     uuid service_id FK
-    text fault_type
-    text support
+    float score
+    text fault_type "from Phase 7"
+    text support "from Phase 7"
   }
   TELEMETRY_FILES {
     uuid id PK
@@ -435,7 +436,7 @@ The three metadata tables requested for logs, metrics and traces are combined in
 | `services` | `project_id`, `name`; unique together |
 | `service_dependencies` | `caller_id`, `callee_id`, `origin` (static or traces); unique pair |
 | `incident_events` | `incident_id`, `occurred_at`, `kind`, `details` |
-| `anomalies` | `investigation_id`, `service_id`, `metric`, `detector`, `score`, `first_seen_at` |
+| `anomalies` | `investigation_id`, `service_id`, `metric`, `detector`, `score`, `baseline`, `observed`, `first_seen_at` |
 | `agent_executions` | `investigation_id`, `node`, `status`, `attempt`, `started_at`, `finished_at`, `error_type` |
 | `agent_tool_calls` | `agent_execution_id`, `tool`, `arguments`, `status`, `duration_ms` |
 | `api_usage` | `agent_execution_id`, `model`, input, cached, cache-write and output tokens, `cost_usd` |
@@ -476,7 +477,7 @@ All paths start with `/api/v1`. Errors use RFC 9457 problem details with a `requ
 | GET `/investigations/{id}/events` | Viewer | 7 | SSE stream (added to the requested list) |
 | GET `/incidents/{id}/metrics` | Viewer | 4 | Downsampled series |
 | GET `/incidents/{id}/logs`, `/traces` | Viewer | After MVP | 200, or 404 `telemetry_not_available` |
-| GET `/incidents/{id}/root-causes` | Viewer | 7 | Ranked predictions with evidence |
+| GET `/incidents/{id}/root-causes` | Viewer | 5 | Ranked predictions with evidence |
 | GET `/incidents/{id}/recommendations` | Viewer | 7 | Recommendations |
 | GET `/incidents/{id}/similar` | Viewer | 8 | Historical incidents |
 | GET `/incidents/{id}/report` | Viewer | 7 | Report JSON |

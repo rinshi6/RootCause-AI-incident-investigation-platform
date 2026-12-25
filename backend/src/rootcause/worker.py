@@ -13,6 +13,7 @@ import structlog
 from sqlalchemy.exc import SQLAlchemyError
 
 from rootcause import models  # noqa: F401 - registers all tables
+from rootcause.anomaly.analysis import Analysis, analyze
 from rootcause.core.aio import run
 from rootcause.core.config import get_settings
 from rootcause.core.database import Sessions, create_engine, create_sessions
@@ -26,25 +27,24 @@ from rootcause.investigation.models import Investigation
 log = structlog.get_logger()
 LEASE = timedelta(seconds=60)
 POLL_S = 1.0
+Findings = tuple[Analysis, dict[str, Any]]
 
 
-async def investigate(
-    sessions: Sessions, processed_dir: Path, claim: Investigation
-) -> dict[str, Any]:
-    """Check the telemetry that is visible at the simulated present.
-
-    This is the first step of every investigation. Phase 5 adds the analysis.
-    """
+async def investigate(sessions: Sessions, processed_dir: Path, claim: Investigation) -> Findings:
+    """Analyze the telemetry that is visible at the simulated present."""
     async with sessions() as session:
         file = await metrics_file(session, claim.incident_id)
-    frame = await asyncio.to_thread(read_metrics, processed_dir, file, claim.observed_until)
-    return {
-        "telemetry": {
+
+    def work() -> Findings:
+        frame = read_metrics(processed_dir, file, claim.observed_until)
+        telemetry = {
             "seconds": len(frame),
             "metrics": len(frame.columns),
             "missing_share": round(float(frame.isna().to_numpy().mean()), 4),
         }
-    }
+        return analyze(frame), telemetry
+
+    return await asyncio.to_thread(work)
 
 
 async def _keep_lease(sessions: Sessions, claim: Investigation, lease: timedelta) -> None:
@@ -85,13 +85,11 @@ async def run_once(sessions: Sessions, processed_dir: Path, lease: timedelta = L
     return True
 
 
-async def _save(
-    sessions: Sessions, claim: Investigation, work: asyncio.Task[dict[str, Any]]
-) -> None:
+async def _save(sessions: Sessions, claim: Investigation, work: asyncio.Task[Findings]) -> None:
     error = work.exception()
     async with sessions.begin() as session:
         if error is None:
-            saved = await service.complete(session, claim, work.result())
+            saved = await service.complete(session, claim, *work.result())
         elif isinstance(error, DomainError):
             # Bad data stays bad, so trying again would not help.
             saved = await service.fail(session, claim, error.code, retry=False)

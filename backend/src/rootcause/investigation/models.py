@@ -42,3 +42,35 @@ class Investigation(Row, Base):
     finished_at: Mapped[datetime | None]
     error_code: Mapped[str | None]
     summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
+class AnomalyRecord(Row, Base):
+    """One metric that changed, with the numbers that show it."""
+
+    __tablename__ = "anomalies"
+    __table_args__ = (UniqueConstraint("investigation_id", "service_id", "metric"),)
+
+    investigation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("investigations.id"))
+    service_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("services.id"))
+    metric: Mapped[str]
+    detector: Mapped[str]
+    score: Mapped[float]
+    baseline: Mapped[float]
+    observed: Mapped[float]
+    first_seen_at: Mapped[datetime | None]
+
+
+class RootCausePrediction(Row, Base):
+    """A suspected service. Rank 1 is the strongest suspicion."""
+
+    __tablename__ = "root_cause_predictions"
+    __table_args__ = (
+        UniqueConstraint("investigation_id", "rank"),
+        UniqueConstraint("investigation_id", "service_id"),
+        CheckConstraint("rank >= 1", name="rank"),
+    )
+
+    investigation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("investigations.id"))
+    rank: Mapped[int]
+    service_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("services.id"))
+    score: Mapped[float]

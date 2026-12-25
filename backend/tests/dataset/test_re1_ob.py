@@ -8,6 +8,9 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from rootcause.anomaly.analysis import analyze
+from rootcause.evaluation.scoring import accuracy_at, rank_of
+from rootcause.evaluation.statistics import load_cases
 from rootcause.ingestion.archives import ARCHIVES
 from rootcause.ingestion.re1 import RawCase, read_cases
 from rootcause.processing.build import build
@@ -51,3 +54,22 @@ def test_service_cannot_be_guessed_from_innocent_data(data_dir: Path) -> None:
     labels = pd.read_parquet(data_dir / "eval" / "re1-ob" / "labels.parquet")
     accuracy = check(data_dir / "processed" / "re1-ob", labels)
     assert accuracy["root_cause_service"] <= SERVICE_LIMIT
+
+
+def test_statistics_find_the_service(data_dir: Path) -> None:
+    """Bounds are below the measured results, so they catch damage, not small changes."""
+    ranks: dict[str, list[int | None]] = {"development": [], "validation": []}
+    innocent: list[int | None] = []
+    false_alarms = 0
+    for case in load_cases(data_dir, "re1-ob"):
+        result = analyze(case.frame)
+        answer = [] if result.abstain_reason else list(result.services.index)
+        ranks[case.split].append(rank_of(case.service, answer))
+        quiet = analyze(case.frame.iloc[: case.onset])
+        false_alarms += quiet.abstain_reason is None
+        innocent.append(rank_of(case.service, list(quiet.services.index)))
+    assert accuracy_at(1, ranks["development"]) >= 0.80
+    assert accuracy_at(1, ranks["validation"]) >= 0.65
+    assert false_alarms <= 3
+    # Before the fault there is nothing to find. Success here would mean a leak.
+    assert accuracy_at(1, innocent) <= 0.25

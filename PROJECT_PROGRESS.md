@@ -5,8 +5,8 @@
 | 1. Requirements and design | Done |
 | 2. Environment and repository | Done |
 | 3. Dataset processing | Done |
-| 4. Database and backend | Done locally; CI not run |
-| 5. Statistical anomaly detection | Not started |
+| 4. Database and backend | Done |
+| 5. Statistical anomaly detection | Done locally; CI not run |
 | 6. OpenAI integration | Not started |
 | 7. LangGraph workflow | Not started |
 | 8. Retrieval | Not started |
@@ -64,6 +64,17 @@
 - [x] Real API and worker processes run with all 125 RE1-OB incidents
 - [x] 33 unit, 3 dataset and 32 integration tests pass locally
 - [x] Phase guide: [docs/learning/phase-04.md](docs/learning/phase-04.md)
+- [x] CI passes on GitHub (2026-12-25)
+
+## Phase 5
+
+- [x] All seven requested methods and BARO compared on development and validation cases, with the onset given and detected: [docs/04-anomaly-detection.md](docs/04-anomaly-detection.md)
+- [x] AC@k and MRR match hand-calculated values; AC@k also matches the RCAEval scorer
+- [x] BARO reproduces its published RE1-OB scores
+- [x] Investigations save ranked suspects with evidence, or abstain
+- [x] Real API and worker processes complete 30 investigations; the typical one takes 0.04 s
+- [x] 60 unit, 4 dataset and 34 integration tests pass locally
+- [x] Phase guide: [docs/learning/phase-05.md](docs/learning/phase-05.md)
 - [ ] CI passes on GitHub
 
 ## Known gaps
@@ -71,7 +82,8 @@
 - Memory and disk on the development machine are tight. Later phases must process one case at a time, and RE2 must not be extracted in full.
 - On the development machine, the `.venv` activation scripts still point to an old folder. `uv run` is not affected.
 - On a development machine one person can read every password in `.env`, so the separation of roles protects against mistakes, not against that person. In a deployment each process must receive only its own secrets.
-- Investigations check the telemetry but produce no root causes until Phase 5.
+- Packet loss in a service that many others call is blamed on the callers. This needs the call graph (Phase 7).
+- Validation has been looked at twice, so its scores are slightly optimistic. The test cases have only been part of the Phase 1 check and the BARO cross-check.
 - RE1-SS, RE1-TT and all RE2 archives have not been inspected.
 - Token counts in the cost estimate are assumptions until Phase 6.
-- The scores in section 8 and the table in section 6.3 of the dataset analysis came from throwaway scripts. Phase 5 rebuilds the scores as repository code.
+- The table in section 6.3 of the dataset analysis, and three checks named in section 5 of the anomaly detection document, came from exploratory scripts that are not in the repository.

@@ -3,18 +3,21 @@ import os
 import subprocess
 import sys
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
 from rootcause import worker
+from rootcause.anomaly.analysis import Analysis, Anomaly
 from rootcause.core.config import Settings
 from rootcause.core.database import Sessions
 from rootcause.identity.models import Role
 from rootcause.investigation import service
+from rootcause.processing.canonical import SYNTHETIC_START
 
 pytestmark = pytest.mark.integration
 Queue = Callable[[], tuple[str, str]]
@@ -59,7 +62,57 @@ async def test_investigation_completes(
     result = status(incident)
     assert (result["status"], result["attempts"]) == ("completed", 1)
     assert result["summary"]["telemetry"]["seconds"] == 480
+    assert result["summary"]["abstained"] is False
     assert not await worker.run_once(sessions, settings.processed_dir)
+
+
+async def test_root_causes_come_with_evidence(
+    client: TestClient,
+    tokens: Tokens,
+    investigate: Queue,
+    sessions: Sessions,
+    settings: Settings,
+) -> None:
+    incident, investigation = investigate()
+    url = f"/api/v1/incidents/{incident}/root-causes"
+    assert client.get(url, headers=tokens[Role.VIEWER]).status_code == 404
+
+    assert await worker.run_once(sessions, settings.processed_dir)
+    body = client.get(url, headers=tokens[Role.VIEWER]).json()
+    assert (body["investigation_id"], body["abstained"]) == (investigation, False)
+    first = body["root_causes"][0]
+    assert (first["rank"], first["service"]) == (1, "cartservice")
+    evidence = first["anomalies"][0]
+    assert evidence["metric"] == "cpu"
+    assert evidence["observed"] - evidence["baseline"] > 90_000
+    assert evidence["first_seen_at"] == body["onset_at"]
+
+    labels = pd.read_parquet(settings.processed_dir.parent / "eval" / "demo" / "labels.parquet")
+    onset = int(datetime.fromisoformat(body["onset_at"]).timestamp())
+    assert onset - SYNTHETIC_START in set(labels["onset_offset_s"])
+
+
+async def test_too_little_data_means_no_answer(
+    client: TestClient,
+    tokens: Tokens,
+    investigate: Queue,
+    sessions: Sessions,
+    settings: Settings,
+) -> None:
+    incident, _ = investigate()
+    assert await worker.run_once(sessions, settings.processed_dir)
+    early = datetime.fromtimestamp(SYNTHETIC_START + 100, UTC).isoformat()
+    response = client.post(
+        f"/api/v1/incidents/{incident}/investigate",
+        json={"observed_until": early},
+        headers=tokens[Role.ENGINEER],
+    )
+    assert response.status_code == 202, response.text
+    assert await worker.run_once(sessions, settings.processed_dir)
+    url = f"/api/v1/incidents/{incident}/root-causes"
+    body = client.get(url, headers=tokens[Role.VIEWER]).json()
+    assert (body["abstained"], body["abstain_reason"]) == (True, "not_enough_data")
+    assert (body["onset_at"], body["root_causes"]) == (None, [])
 
 
 def start_hanging_worker(database: str) -> subprocess.Popen[bytes]:
@@ -94,6 +147,11 @@ async def test_work_of_a_killed_worker_is_resumed(
     assert (result["status"], result["attempts"]) == ("completed", 2)
 
 
+def finding(service: str) -> Analysis:
+    anomaly = Anomaly(service, "cpu", 20.0, 1.0, 5.0, SYNTHETIC_START)
+    return Analysis(SYNTHETIC_START, pd.Series({service: 20.0}), (anomaly,), None)
+
+
 async def test_worker_without_lease_cannot_save(investigate: Queue, sessions: Sessions) -> None:
     investigate()
     async with sessions.begin() as session:
@@ -102,8 +160,11 @@ async def test_worker_without_lease_cannot_save(investigate: Queue, sessions: Se
         new = await service.claim_next(session, SHORT)
     assert old is not None and new is not None and old.id == new.id
     async with sessions.begin() as session:
-        assert not await service.complete(session, old, {"from": "old"})
-        assert await service.complete(session, new, {"from": "new"})
+        assert not await service.complete(session, old, finding("adservice"), {})
+        assert await service.complete(session, new, finding("cartservice"), {})
+    async with sessions() as session:
+        _, suspects = await service.root_causes(session, new.incident_id)
+    assert [suspect.service for suspect in suspects] == ["cartservice"]
 
 
 async def test_parallel_workers_get_different_work(investigate: Queue, sessions: Sessions) -> None:
@@ -133,7 +194,7 @@ async def test_unexpected_error_is_retried_then_reported(
     status: Callable[[str], Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    async def broken(*_: object) -> dict[str, Any]:
+    async def broken(*_: object) -> worker.Findings:
         raise RuntimeError("boom")
 
     monkeypatch.setattr(worker, "investigate", broken)

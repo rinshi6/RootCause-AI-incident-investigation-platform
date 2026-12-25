@@ -206,6 +206,8 @@ Every service and every fault appears equally often in each split, so class freq
 
 ## 8. First reference score
 
+*Update, 2026-12-25:* Phase 5 replaced this check with repository code, stored results and an outside baseline. See [Statistical anomaly detection](04-anomaly-detection.md) for the current numbers. The table below is kept because it explains early design choices.
+
 An exploratory check to learn how hard the task is. **Method, in full:** keep the 11 application services; forward-fill gaps; for each metric, subtract the pre-injection center from every post-injection value, take the largest absolute result and divide it by the pre-injection spread; skip metrics whose spread is zero; score each service by its highest metric. The z-score uses mean and standard deviation, the other method median and interquartile range (IQR). The **true injection time is given**.
 
 | Data | Method | AC@1 | AC@3 | AC@5 | MRR |
