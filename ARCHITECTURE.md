@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design, partly built. The RE1-OB data pipeline, the database, the API for incidents, the worker, the statistical analysis and the investigation workflow with its model step exist so far. Retrieval, log and trace analysis and the dashboard do not. The model has run on 5 real development cases so far. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
+Status: design, partly built. The RE1-OB data pipeline, the database, the API for incidents, the worker, the statistical analysis and the investigation workflow with its model step exist so far. Retrieval, log and trace analysis and the dashboard do not. The model has only been tried on a few development and validation cases so far. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
 
 ## 1. Principles
 

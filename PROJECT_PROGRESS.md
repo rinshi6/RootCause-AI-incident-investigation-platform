@@ -8,7 +8,7 @@
 | 4. Database and backend | Done |
 | 5. Statistical anomaly detection | Done |
 | 6. OpenAI integration | Done |
-| 7. LangGraph workflow | Done; the paid evaluation on validation cases is open |
+| 7. LangGraph workflow | Done; the model comparison on more cases is open |
 | 8. Retrieval | Not started |
 | 9. Frontend | Not started |
 | 10. Evaluation | Not started |
@@ -102,7 +102,9 @@
 - [x] 148 unit, 4 dataset and 52 integration tests pass locally
 - [x] Phase guide: [docs/learning/phase-07.md](docs/learning/phase-07.md)
 - [x] Paid trial on 5 development cases for $0.0044: the model answered 4 and one raised no alarm; no answer was rejected; same ranking as the statistics (`experiments/model-gpt-6-luna-development-20261225-112211.json`)
-- [ ] Paid evaluation on the 25 validation cases
+- [x] After fixing the checks and the prompt: 2 development cases for $0.0017, both right, without filler suspects
+- [x] One validation case from each of the 5 experiments, once, for $0.0049: the right service is first in 4 of 5 for the model and for the statistics. On the packet loss case the model ranks it 2nd and the statistics 4th (`experiments/model-gpt-6-luna-validation-20261225-113741.json`)
+- [ ] The other 20 validation cases (about $0.02), once retrieval variants exist to compare
 - [x] CI passes on GitHub (2026-12-25)
 
 ## Known gaps
@@ -112,6 +114,7 @@
 - On a development machine one person can read every password in `.env`, so the separation of roles protects against mistakes, not against that person. In a deployment each process must receive only its own secrets.
 - Packet loss in a service that many others call is blamed on the callers by the statistics. The model now sees the call graph; whether that helps is not measured.
 - Whether a real model resists injected text is not tested. The tests assume that it does not, and check that the code around it holds.
+- On the packet loss case the model called its support for the wrong service "strong". Its own confidence words are not reliable.
 - The approved actions were written for this project and have not been reviewed by an operations team.
 - Validation has been looked at twice, so its scores are slightly optimistic. The test cases have only been part of the Phase 1 check and the BARO cross-check.
 - RE1-SS, RE1-TT and all RE2 archives have not been inspected.
