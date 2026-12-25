@@ -100,6 +100,9 @@ class Result(BaseModel):
 _NUMBER = re.compile(r"(?<![\w.])(?<![A-Za-z]-)\d[\d,]*(?:\.\d+)?(?:k(?![a-z]))?")
 
 
+_REFERENCE = re.compile(r"\bE-\d+")
+
+
 def _round_to(value: float, digits: int) -> float:
     return float(f"{value:.{digits}g}")
 
@@ -126,6 +129,11 @@ def wrong_numbers(text: str, evidence: Collection[Evidence]) -> list[str]:
     return [n for n in _NUMBER.findall(text) if not _is_shown_by(n, values)]
 
 
+def _wrong_references(text: str, allowed: Collection[str]) -> list[str]:
+    """Evidence that the text mentions although it may not."""
+    return sorted(set(_REFERENCE.findall(text)) - set(allowed))
+
+
 def check_answer(
     answer: RootCauseAnswer, evidence: Sequence[Evidence], services: Collection[str]
 ) -> list[str]:
@@ -140,6 +148,9 @@ def check_answer(
         return [
             f"abstain_reason: {n} is not a value of any evidence"
             for n in wrong_numbers(answer.abstain_reason, evidence)
+        ] + [
+            f"abstain_reason: evidence {name!r} does not exist"
+            for name in _wrong_references(answer.abstain_reason, [item.id for item in evidence])
         ]
 
     problems = []
@@ -155,6 +166,14 @@ def check_answer(
         label = f"hypothesis {hypothesis.service!r}"
         cited = {*hypothesis.supporting, *hypothesis.contradicting}
         problems += [f"{label}: evidence {name!r} does not exist" for name in cited - {*known}]
+        problems += [
+            f"{label}: evidence {name!r} cannot be both supporting and contradicting"
+            for name in {*hypothesis.supporting} & {*hypothesis.contradicting}
+        ]
+        problems += [
+            f"{label}: the reasoning mentions {name}, which this hypothesis does not cite"
+            for name in _wrong_references(hypothesis.reasoning, cited)
+        ]
         support = [known[name] for name in hypothesis.supporting if name in known]
         if not any(item.service == hypothesis.service for item in support):
             problems.append(f"{label}: no supporting evidence is about this service")
@@ -177,6 +196,11 @@ def check_advice(
         f"{n} is not a value of any evidence"
         for text in (advice.summary, *(choice.reason for choice in advice.actions))
         for n in wrong_numbers(text, evidence)
+    ]
+    problems += [
+        f"evidence {name!r} does not exist"
+        for text in (advice.summary, *(choice.reason for choice in advice.actions))
+        for name in _wrong_references(text, [item.id for item in evidence])
     ]
     for choice in advice.actions:
         if choice.action_id not in actions:

@@ -108,6 +108,9 @@ def test_a_sound_answer_is_accepted() -> None:
         # True, but it belongs to evidence that this hypothesis does not cite.
         (answer(hypothesis(reasoning="The frontend has 7.")), "7 is not a value"),
         (answer(hypothesis(supporting=[])), "no supporting evidence"),
+        (answer(hypothesis(reasoning="See E-02.")), "mentions E-02"),
+        (answer(hypothesis(contradicting=["E-01"])), "both supporting and contradicting"),
+        (answer(abstained=True, abstain_reason="See E-99."), "'E-99' does not exist"),
         (answer(hypothesis(supporting=["E-02"], reasoning="")), "no supporting evidence"),
         (answer(hypothesis(service="payments")), "unknown service 'payments'"),
         (answer(hypothesis(), symptoms=["payments"]), "unknown service 'payments'"),
@@ -135,6 +138,8 @@ def test_advice_is_limited_to_approved_actions_and_suspects() -> None:
     assert "not approved" in problems(advice("delete-everything", "cart"))[0]
     assert "not a suspected" in problems(advice("relieve-cpu", "redis"))[0]
     assert "99 is not" in problems(advice("relieve-cpu", "cart", "Down for 99 s."))[0]
+    assert "'E-99' does not" in problems(advice("relieve-cpu", "cart", "See E-99."))[0]
+    assert problems(advice("relieve-cpu", "cart", "See E-01.")) == []
 
 
 def test_rules_choose_actions_by_the_strongest_change() -> None:

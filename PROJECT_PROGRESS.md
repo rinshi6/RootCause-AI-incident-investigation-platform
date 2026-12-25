@@ -7,8 +7,8 @@
 | 3. Dataset processing | Done |
 | 4. Database and backend | Done |
 | 5. Statistical anomaly detection | Done |
-| 6. OpenAI integration | Done with simulated replies; a real call is open |
-| 7. LangGraph workflow | Done locally with simulated replies; CI and a paid evaluation are open |
+| 6. OpenAI integration | Done |
+| 7. LangGraph workflow | Done; the paid evaluation on validation cases is open |
 | 8. Retrieval | Not started |
 | 9. Frontend | Not started |
 | 10. Evaluation | Not started |
@@ -87,7 +87,7 @@
 - [x] Tests replace the API key and the network, so neither they nor CI can make a paid call
 - [x] 85 unit, 4 dataset and 38 integration tests pass locally
 - [x] Phase guide: [docs/learning/phase-06.md](docs/learning/phase-06.md)
-- [ ] One real call with `uv run python -m rootcause.llm --pay` (at most $0.003)
+- [x] Real calls work (17 in the Phase 7 trial, 2026-12-25)
 - [x] CI passes on GitHub (2026-12-25)
 
 ## Phase 7
@@ -99,10 +99,11 @@
 - [x] A model that obeys injected text completely changes nothing in the result
 - [x] Recommendations come from an approved list and wait for a person's decision
 - [x] Real API and worker processes complete 30 statistical investigations with reports; the typical one takes 0.42 s
-- [x] 145 unit, 4 dataset and 52 integration tests pass locally
+- [x] 148 unit, 4 dataset and 52 integration tests pass locally
 - [x] Phase guide: [docs/learning/phase-07.md](docs/learning/phase-07.md)
-- [ ] Paid evaluation: `uv run python -m rootcause.evaluation.model`
-- [ ] CI passes on GitHub
+- [x] Paid trial on 5 development cases for $0.0044: the model answered 4 and one raised no alarm; no answer was rejected; same ranking as the statistics (`experiments/model-gpt-6-luna-development-20261225-112211.json`)
+- [ ] Paid evaluation on the 25 validation cases
+- [x] CI passes on GitHub (2026-12-25)
 
 ## Known gaps
 

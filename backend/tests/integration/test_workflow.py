@@ -99,7 +99,7 @@ async def test_report_covers_the_whole_investigation(
     assert (report["gaps"], report["review_status"]) == ([], "pending")
 
     async with sessions() as session:
-        steps = list(await session.scalars(select(ApiCall.step).order_by(ApiCall.id)))
+        steps = list(await session.scalars(select(ApiCall.step).order_by(ApiCall.created_at)))
         call = (await session.scalars(select(AgentToolCall))).one()
     assert steps == ["root_cause", "root_cause", "advice"]
     assert (call.tool, call.evidence_ref in evidence) == ("detect_anomalies", True)

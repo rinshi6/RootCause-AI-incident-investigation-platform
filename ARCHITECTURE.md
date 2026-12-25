@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design, partly built. The RE1-OB data pipeline, the database, the API for incidents, the worker, the statistical analysis and the investigation workflow with its model step exist so far. Retrieval, log and trace analysis and the dashboard do not. The model has only been tested with simulated replies. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
+Status: design, partly built. The RE1-OB data pipeline, the database, the API for incidents, the worker, the statistical analysis and the investigation workflow with its model step exist so far. Retrieval, log and trace analysis and the dashboard do not. The model has run on 5 real development cases so far. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
 
 ## 1. Principles
 
@@ -226,7 +226,8 @@ The state of the graph is a `TypedDict` of plain data: findings, numbered eviden
 
 Plain Python that rejects an answer when:
 
-- a cited evidence ID does not exist in this investigation;
+- a cited evidence ID does not exist in this investigation, or is both supporting and contradicting;
+- the reasoning mentions evidence that the hypothesis does not cite;
 - a named service is not in the incident's service list;
 - a hypothesis has no supporting evidence about the service it names;
 - a number in the reasoning does not match a value in the cited evidence, within rounding.

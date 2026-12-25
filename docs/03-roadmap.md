@@ -52,7 +52,9 @@ A phase is complete when every item is demonstrated, not just written.
 | gpt-6.3-astra | 8.00 | 0.40 | 40.00 |
 | text-embedding-3-small | 0.02 | | |
 
-**Assumptions for one investigation.** These are guesses until the first paid evaluation measures them. Simulated runs on all development and validation cases give an upper bound: with 8 tool calls in each of 5 turns, the root cause loop reserves at most $0.034 with Luna. So the default limit of $0.05 does not cut investigations short.
+**First measurement.** On 2026-12-25, 4 real investigations with Luna cost $0.0011 each on average, about a twelfth of the estimate below, with 4 or 5 calls and 9,000 to 14,000 input tokens each. Four cases are too few to replace the estimate.
+
+**Assumptions for one investigation.** These were made before any paid run. Simulated runs on all development and validation cases give an upper bound: with 8 tool calls in each of 5 turns, the root cause loop reserves at most $0.034 with Luna. So the default limit of $0.05 does not cut investigations short.
 
 - Root cause loop: 6 turns, starting at 7,000 input tokens and growing by 1,500 per turn, for 64,500 in total. Output is 1,500 tokens per turn including reasoning, for 9,000 in total.
 - Remediation and report: 8,000 input and 2,500 output.

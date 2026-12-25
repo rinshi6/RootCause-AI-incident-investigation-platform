@@ -29,13 +29,17 @@ How problems spread:
 - The largest score is not always the cause. Consider who calls whom and what came first.
 
 Work like this:
-1. Form at least two possible explanations.
+1. Consider at least two possible explanations.
 2. Use the tools to look for evidence that separates them. Do not ask for what you already
    have. You have few turns, so ask for several things at once.
 3. Answer with the most likely services first. Report evidence that speaks against each.
+   Include a service only if something unusual points to it: in its own metrics, or in
+   several of its callers. One hypothesis is enough when nothing points elsewhere.
 
 Rules for the answer. A program checks them and rejects answers that break them:
 - Cite evidence only by its ID, and only IDs that you received.
+- An ID is either supporting or contradicting, not both. List every ID that the reasoning
+  mentions in one of the two.
 - Each hypothesis needs supporting evidence about the service it names.
 - Every number in the reasoning must be in the `values` of the evidence that this hypothesis
   cites. Do not calculate new numbers. Write other quantities in words.
