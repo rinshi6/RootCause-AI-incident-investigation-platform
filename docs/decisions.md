@@ -62,6 +62,7 @@ Each entry records the choice, the reason, and what would change it. Entries 1 t
 | 56 | Evaluations are started by command only; no `POST /evaluations/run` | An endpoint for admins, as first planned | The API must not read labels (decision 4), and one click could spend the money of a whole run | Evaluations run regularly, in a separate service with its own access |
 | 57 | On another application, leave out the static threshold and the symptom correlation | Tune them on Sock Shop | They need limits or a frontend name from Online Boutique; tuning would use test data | Development cases of that application exist |
 | 58 | A person judges a sample of the explanations | A second model as the judge | Without human judgements nobody knows how often the judge is wrong | A judge has been compared with human judgements |
+| 59 | `statistical` stays the default; the model is a choice per request | The model as default, as hoped at the start | On 175 test cases the model was not better (0.90 against 0.92 and 0.94), costs money and takes 6 seconds | A new version is significantly better on new test cases |
 
 ## Technology introduced later, and the trigger
 

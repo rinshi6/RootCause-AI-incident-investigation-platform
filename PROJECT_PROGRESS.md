@@ -11,7 +11,7 @@
 | 7. LangGraph workflow | Done; the model comparison on more cases is open |
 | 8. Retrieval | Done |
 | 9. Frontend | Done |
-| 10. Evaluation | Built; the final runs are open |
+| 10. Evaluation | Done; the human review of explanations is open |
 | 11. Data engineering | Not started |
 | 12. Observability | Not started |
 | 13. Deployment | Not started |
@@ -112,7 +112,7 @@
 - Memory and disk on the development machine are tight. Later phases must process one case at a time, and RE2 must not be extracted in full.
 - On the development machine, the `.venv` activation scripts still point to an old folder. `uv run` is not affected.
 - On a development machine one person can read every password in `.env`, so the separation of roles protects against mistakes, not against that person. In a deployment each process must receive only its own secrets.
-- Packet loss in a service that many others call is blamed on the callers by the statistics. The model now sees the call graph; it helped on validation, but that evidence was designed after seeing those cases.
+- Packet loss in a service that many others call is blamed on the callers by the statistics. The model now sees the call graph; it helped on validation, but not on the test cases.
 - Whether a real model resists injected text is not tested. The tests assume that it does not, and check that the code around it holds.
 - On the packet loss case the model called its support for the wrong service "strong". Its own confidence words are not reliable.
 - The approved actions were written for this project and have not been reviewed by an operations team.
@@ -158,6 +158,6 @@
 - [x] Phase guide: [docs/learning/phase-10.md](docs/learning/phase-10.md)
 - [x] Final statistics, once: 0.92 against 0.70 for BARO on RE1-OB test (p = 0.062, not shown), and 0.97 against 0.85 on RE1-SS (p = 0.002)
 - [x] All model variants on the 25 validation cases for $0.093: 0.96 without past incidents, 0.92 with them. Chosen: `llm_no_rag`
-- [ ] The chosen variant on RE1-OB test and RE1-SS (paid)
-- [ ] A person judges a sample of the explanations
+- [x] The chosen variant, once on each test set, for $0.163: 0.90 against 0.92 for the statistics on RE1-OB test, 0.90 against 0.94 on RE1-SS. **The model is not better**; the statistics stay the default
+- [ ] A person judges a sample of the explanations (`data/eval/review.csv`)
 - [x] CI passes on GitHub (2026-12-25)

@@ -119,4 +119,39 @@ All four variants on the 25 validation cases, once, with `gpt-6-luna`, for $0.09
 
 ### Question 2: the model
 
-Not run yet. The results above already limit the answer. The statistics are wrong in 1 experiment on RE1-OB and in 2 on RE1-SS, so even a model without any mistake would reach only p = 1.0 and p = 0.5. **This plan can no longer show that the model is better, and by rule 9 the API keeps the statistics as its default.** The run can still show two things: whether the model solves packet loss cases that nobody designed for, and whether it breaks cases that the statistics get right.
+The chosen variant, `llm_no_rag` with `gpt-6-luna`, once on each test set, with commit `bf2d6e1`, for $0.163 in total. Files: [RE1-OB](../experiments/final-model-re1-ob.json), [RE1-SS](../experiments/final-model-re1-ss.json).
+
+| | RE1-OB: statistics | RE1-OB: model | RE1-SS: statistics | RE1-SS: model |
+|---|---:|---:|---:|---:|
+| **AC@1** | **0.92** (0.76 to 1.00) | 0.90 (0.70 to 1.00) | **0.94** (0.84 to 1.00) | 0.90 (0.81 to 0.97) |
+| AC@3 | 0.92 | 0.92 | 0.94 | 0.94 |
+| MRR | 0.920 | 0.910 | 0.939 | 0.920 |
+| **Planned test** | | p = 1.0 | | p = 0.125 |
+| Cost per case | $0 | $0.0010 | $0 | $0.0009 |
+| Time: median, P95 | 0.09 s, 0.3 s | 6.7 s, 9.9 s | 0.08 s, 0.2 s | 6.2 s, 8.4 s |
+
+The statistics score 0.94 here and 0.97 under question 1, because here the product may stay silent: 4 cases raised no alarm, and rule 6 counts them as wrong. The model is not asked in such a case either.
+
+**Answer.** The model does **not** find the root cause more often than the statistics. It was slightly behind on both sets, and neither difference is significant. By rule 9, the API keeps `statistical` as its default.
+
+**This was known before the run:** because the statistics were wrong in only 3 of the 35 test experiments, no result could have shown that the model is better. The run was made to see what the model does on new cases.
+
+### Where the model differs
+
+| | RE1-OB | RE1-SS |
+|---|---:|---:|
+| Wrong with statistics, right with the model | 0 | 1 |
+| Right with statistics, wrong with the model | 1 | 5 |
+
+- **Packet loss is not solved.** On validation the model got 4 of 5 of these cases right that the statistics missed. On the test sets it repaired 1 case and broke 2 on RE1-SS, and broke 1 on RE1-OB. So the gain on validation came from evidence that had been designed after seeing those cases. This is what a test set is for.
+- **It trusts the order of events too much.** In most of the lost cases, the model preferred a service that became unusual a few seconds earlier, or that "leads" in a correlation. Such small differences are often noise. In one case it chose a service with a score of 4 over one that the statistics ranked first.
+- **Its word "strong" means little on a new system.** With "strong" support it was right in 35 of 35 cases on RE1-OB, and in 102 of 107 on RE1-SS.
+- **The checks held.** 4 answers broke a rule and were corrected. In 7 of 175 cases the text with the recommended actions was invalid (it gets one try), so the standard actions were used and the report names the gap.
+
+The first two points come from looking at 7 cases afterwards. They are ideas for the next version, not results. Testing them needs new cases, for example RE1-TT.
+
+### What the model is good for
+
+It explains. The statistics give a ranking and scores, the model gives a reasoned text with checked references, for about a tenth of a cent and 6 seconds. Whether these explanations are right and useful is not measured yet: that needs the human review of section 3.
+
+Sensible use today: the statistics rank, and a person asks the model for an explanation when they want one.

@@ -142,12 +142,14 @@ async def test_people_judge_explanations_without_knowing_the_result(tmp_path: Pa
     store = OutcomeStore(tmp_path / "outcomes", {})
     await evaluate([labelled("case-1")], ["llm_no_rag"], client, Decimal("0.05"), store=store)
     table = tmp_path / "eval" / "review.csv"
-    assert review.make(tmp_path / "outcomes", table, 30) == 1
+    others = tmp_path / "others.csv"
+    assert review.make(tmp_path / "outcomes", others, 30, "llm_vector_rag") == 0
+    assert review.make(tmp_path / "outcomes", table, 30, "llm_no_rag") == 1
     text = table.read_text("utf-8-sig")
     assert "E-0" in text
     assert not any(word in text for word in ("case-1", "rank", "loss"))
     with pytest.raises(ValueError, match="exists"):
-        review.make(tmp_path / "outcomes", table, 30)
+        review.make(tmp_path / "outcomes", table, 30, "llm_no_rag")
 
     with pytest.raises(ValueError, match="use only"):
         review.score(table)

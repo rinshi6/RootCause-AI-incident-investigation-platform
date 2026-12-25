@@ -2,7 +2,7 @@
 
 Evidence-backed root cause analysis for microservice incidents. Statistics find the anomalies, a language model explains them, and every claim must cite evidence that code can check.
 
-**Status:** early development. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Investigations rank suspected services with statistics, or let a model investigate with tools and past incidents, and check its answer. A dashboard shows live progress, evidence and evaluation results. On 125 cases of an application that was never used for tuning, the statistics name the right service first in 97%, and the published method BARO in 85% (p = 0.002). Whether the model adds to that is not shown. Results and limits are in [Final evaluation](docs/06-evaluation.md).
+**Status:** early development. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Investigations rank suspected services with statistics, or let a model investigate with tools and past incidents, and check its answer. A dashboard shows live progress, evidence and evaluation results. On 125 cases of an application that was never used for tuning, the statistics name the right service first in 97%, and the published method BARO in 85% (p = 0.002). A language model on top did not find the cause more often (90% against 94%, p = 0.125; here a case without an alarm counts as wrong), so the statistics are the default and the model is optional, for explanations. Results and limits are in [Final evaluation](docs/06-evaluation.md).
 
 ## Run it locally
 

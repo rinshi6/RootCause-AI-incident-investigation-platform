@@ -97,7 +97,20 @@ uv run python -m rootcause.evaluation.final re1-ss --model
 - Every case contains a fault. How often the system raises a false alarm is measured on the normal part of the recordings only.
 - The model may know both applications, because they are public. That can make it look better than it would on private systems.
 
+## What came out
+
+| Right service first | Statistics | Model | BARO |
+|---|---:|---:|---:|
+| Online Boutique, 50 test cases | 0.92 | 0.90 | 0.70 |
+| Sock Shop, 125 cases | 0.94 | 0.90 | 0.85 |
+
+The statistics and the model may stay silent, and a silent case counts as wrong. BARO always answers. If the statistics must answer too, they reach 0.92 and 0.97.
+
+**The most useful lesson:** on validation the model looked much better, 0.96 against 0.80. On new cases the lead was gone. Without the test sets, we would have published the wrong conclusion.
+
 ## Interview discussion
+
+**"So was the model a waste?"** No. The measurement is the result: I can say what it costs, where it fails and why the default is the cheaper method. The model still writes explanations with checked references. I would rather show a negative result that holds than a positive one that does not.
 
 **"How do you know the model is better than plain statistics?"** I describe the design before any number: same cases, same evidence, one planned comparison, an outside baseline (BARO) and a second application. Then I give the result with its interval, also if the model did not win.
 

@@ -15,22 +15,24 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from rootcause.evaluation.final import PlanError, chosen_variant
 from rootcause.evaluation.model import Outcome
 from rootcause.evaluation.scoring import grouped_interval
+from rootcause.investigation.findings import Variant
 
 VERDICTS = ("supported", "partly", "unsupported")
 COLUMNS = ("id", "claim", "evidence", "verdict", "note")
 
 
-def make(outcomes: Path, table: Path, count: int) -> int:
-    """At most one explanation per investigation, in random order."""
+def make(outcomes: Path, table: Path, count: int, variant: Variant) -> int:
+    """At most one explanation per investigation of this variant, in random order."""
     if table.exists():
         raise ValueError(f"{table} exists. Move it away first, so that no judgement is lost")
     rows = []
     for path in sorted(outcomes.glob("*.json")):
-        claims = Outcome.model_validate_json(path.read_text("utf-8")).claims
-        if claims:
-            claim = random.Random(path.stem).choice(claims)  # noqa: S311 - a sample, no secret
+        outcome = Outcome.model_validate_json(path.read_text("utf-8"))
+        if outcome.variant == variant and outcome.claims:
+            claim = random.Random(path.stem).choice(outcome.claims)  # noqa: S311 - a sample, no secret
             text = f"{claim.service}: {claim.reasoning}"
             rows.append((path.stem, text, "\n".join(claim.evidence), "", ""))
     random.Random(0).shuffle(rows)  # noqa: S311
@@ -65,12 +67,13 @@ def main() -> str | None:
     table: Path = args.data_dir / "eval" / "review.csv"
     try:
         if args.action == "make":
-            written = make(args.data_dir / "cache" / "outcomes", table, args.count)
-            print(f"wrote {written} explanations to {table}")
+            variant = chosen_variant(Path("experiments"))
+            written = make(args.data_dir / "cache" / "outcomes", table, args.count, variant)
+            print(f"wrote {written} explanations of {variant} to {table}")
             print(f"Fill in the column 'verdict' with {', '.join(VERDICTS)}, then run 'score'.")
             return None
         result = score(table)
-    except (ValueError, FileNotFoundError) as error:
+    except (ValueError, FileNotFoundError, PlanError) as error:
         return str(error)
     output = Path("experiments") / "review.json"
     output.write_text(json.dumps(result, indent=1) + "\n", "utf-8", newline="\n")
