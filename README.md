@@ -2,7 +2,7 @@
 
 Evidence-backed root cause analysis for microservice incidents. Statistics find the anomalies, a language model explains them, and every claim must cite evidence that code can check.
 
-**Status:** early development. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Investigations rank suspected services with statistics only; the OpenAI client is built and limits its own spending, but investigations do not use it yet. First results, with their limits, are in [Statistical anomaly detection](docs/04-anomaly-detection.md).
+**Status:** early development. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Investigations rank suspected services with statistics, or let a model investigate with tools and check its answer. The model has only been tested with simulated replies, so there is no accuracy figure for it yet. First results, with their limits, are in [Statistical anomaly detection](docs/04-anomaly-detection.md).
 
 ## Run it locally
 
@@ -34,7 +34,7 @@ uv run python -m rootcause           # http://127.0.0.1:8000/docs
 uv run python -m rootcause.worker    # in a second terminal
 ```
 
-An OpenAI key is optional. With `OPENAI_API_KEY` in `.env`, `uv run python -m rootcause.llm` shows what a small test call would cost, and `--pay` makes it.
+An OpenAI key is optional. The default variant, `statistical`, never uses it. The variant `llm_no_rag` does, and costs at most `max_cost_usd` per investigation. With `OPENAI_API_KEY` in `.env`, `uv run python -m rootcause.llm` shows what a small test call would cost, and `--pay` makes it.
 
 ## Checks
 
@@ -45,7 +45,7 @@ uv run mypy
 uv run lint-imports                  # module boundaries
 uv run pytest -m "not integration and not dataset"   # no containers or data needed
 uv run pytest -m dataset             # needs the archive, see Data
-uv run pytest -m integration         # needs the containers
+uv run pytest -m integration         # needs the containers; recreates the database rootcause_test
 ```
 
 ## Documentation
@@ -66,4 +66,5 @@ uv run python -m rootcause.processing download re1-ob
 uv run python -m rootcause.processing build
 uv run python -m rootcause.processing check
 uv run python -m rootcause.evaluation        # compare the statistical methods
+uv run python -m rootcause.evaluation.model  # model against statistics; shows the cost, --pay runs it
 ```

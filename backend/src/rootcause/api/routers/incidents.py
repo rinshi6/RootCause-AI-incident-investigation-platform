@@ -78,34 +78,6 @@ class InvestigationOut(BaseModel):
     summary: dict[str, Any] | None
 
 
-class AnomalyOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    metric: str
-    score: float = Field(description="Typical distance from the baseline, in usual spreads")
-    baseline: float
-    observed: float
-    first_seen_at: datetime | None
-
-
-class RootCauseOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    rank: int
-    service: str
-    score: float
-    anomalies: list[AnomalyOut]
-
-
-class RootCausesOut(BaseModel):
-    investigation_id: uuid.UUID
-    method: str
-    abstained: bool
-    abstain_reason: str | None
-    onset_at: datetime | None
-    root_causes: list[RootCauseOut]
-
-
 class Series(BaseModel):
     service: str
     metric: str
@@ -257,19 +229,3 @@ async def get_status(incident_id: uuid.UUID, _: Viewer, database: Database) -> I
     async with database() as session:
         found = await investigations.latest_investigation(session, incident_id)
     return InvestigationOut.model_validate(found)
-
-
-@router.get("/{incident_id}/root-causes")
-async def get_root_causes(incident_id: uuid.UUID, _: Viewer, database: Database) -> RootCausesOut:
-    """Suspected services, strongest first, from the newest completed investigation."""
-    async with database() as session:
-        investigation, suspects = await investigations.root_causes(session, incident_id)
-    summary = investigation.summary or {}
-    return RootCausesOut(
-        investigation_id=investigation.id,
-        method=investigation.variant,
-        abstained=summary["abstained"],
-        abstain_reason=summary["abstain_reason"],
-        onset_at=summary["onset_at"],
-        root_causes=[RootCauseOut.model_validate(suspect) for suspect in suspects],
-    )

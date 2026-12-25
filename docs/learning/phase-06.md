@@ -2,7 +2,7 @@
 
 ## What was built
 
-A client that asks a model a question, returns a validated object, and cannot spend more than it may. Investigations do not use it yet. Phase 7 connects the two.
+A client that asks a model a question, returns a validated object, and cannot spend more than it may. Phase 7 connects it to the investigations.
 
 | File (under `backend/src/rootcause/`) | Purpose |
 |---|---|

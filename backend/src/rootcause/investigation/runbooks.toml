@@ -1,0 +1,62 @@
+# Approved corrective actions. The model can choose from this list but cannot change it.
+# Approval means a reviewed change of this file. Nothing here is ever executed.
+
+[[action]]
+id = "roll-back-release"
+title = "Roll back the latest release of the service"
+signals = ["cpu", "mem", "latency"]
+action = "Check whether the service, its configuration or its limits changed shortly before the onset. If so, return to the previous version."
+risk = "Undoes other fixes of the same release. Database changes may not be reversible."
+verification = "Latency and resource use return to their earlier level within ten minutes, and no new errors appear."
+rollback = "Deploy the newer version again."
+prevention = "Release to a small share of the traffic first, and stop automatically when latency or resource use rises."
+
+[[action]]
+id = "relieve-cpu"
+title = "Give the service more CPU"
+signals = ["cpu"]
+action = "Look for a runaway process or an unusual request pattern. If the load is legitimate, add replicas, or raise the CPU limit when the container is being throttled."
+risk = "Costs more and may move the bottleneck to a dependency. It hides a runaway process instead of fixing it."
+verification = "CPU use per replica falls below 70 percent of its limit, and latency recovers."
+rollback = "Restore the earlier number of replicas and the earlier limit."
+prevention = "Alert on CPU throttling, and scale automatically before the limit is reached."
+
+[[action]]
+id = "stop-memory-growth"
+title = "Restart replicas one by one and capture the memory state"
+signals = ["mem"]
+action = "Save a memory profile of one replica, then restart the replicas one at a time."
+risk = "Requests in progress on a replica are lost. Anything stored only in its memory is gone, including the contents of a cache."
+verification = "Memory stays flat for thirty minutes after the restart, and no container is killed for using too much."
+rollback = "A restart cannot be undone. Stop after the first replica if errors rise."
+prevention = "Set memory limits, alert on steady growth, and compare memory profiles between releases."
+
+[[action]]
+id = "check-network"
+title = "Check the network path to the service"
+signals = ["latency"]
+action = "Measure delay and packet loss between the callers and the service. If one node or link is affected, move the replicas away from it."
+risk = "Moving replicas interrupts their connections and reduces capacity for a moment."
+verification = "Delay and packet loss between callers and service are back to normal, and the callers recover too."
+rollback = "Allow the replicas to return to the node."
+prevention = "Measure delay and loss between nodes all the time, and give every call a timeout and a retry limit."
+
+[[action]]
+id = "free-disk"
+title = "Reduce the disk load"
+signals = ["latency"]
+action = "Compare read and write waiting times on the node. Stop or move the job that causes the load, and remove old logs or temporary files."
+risk = "Deleting the wrong files loses data. Moving a job shifts the load to another node."
+verification = "Disk waiting time returns to normal, and latency follows."
+rollback = "Start the job again on its original node. Deleted files need a backup."
+prevention = "Alert on disk waiting time and free space, and limit the disk use of background jobs."
+
+[[action]]
+id = "limit-damage"
+title = "Protect the callers while the cause is being fixed"
+signals = ["latency"]
+action = "Switch off the feature that depends on the service, or shorten the timeouts of its callers so that they fail fast."
+risk = "Users lose the feature for that time."
+verification = "The callers recover although the service is still slow."
+rollback = "Switch the feature on again and restore the timeouts."
+prevention = "Give callers a circuit breaker and a fallback for this dependency."

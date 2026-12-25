@@ -74,7 +74,115 @@ class RootCausePrediction(Row, Base):
     investigation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("investigations.id"))
     rank: Mapped[int]
     service_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("services.id"))
-    score: Mapped[float]
+    score: Mapped[float]  # always the statistical one, whoever chose the rank
+    fault_type: Mapped[str | None]
+    support: Mapped[str | None]
+    reasoning: Mapped[str | None]
+
+
+class EvidenceRecord(Row, Base):
+    """One observation. `ref` is the ID that explanations use, such as E-07."""
+
+    __tablename__ = "investigation_evidence"
+    __table_args__ = (
+        UniqueConstraint("investigation_id", "ref"),
+        CheckConstraint("kind IN ('metric', 'topology')", name="kind"),
+    )
+
+    investigation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("investigations.id"))
+    ref: Mapped[str]
+    kind: Mapped[str]
+    service_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("services.id"))
+    observed_at: Mapped[datetime | None]
+    summary: Mapped[str]
+    values: Mapped[dict[str, float]] = mapped_column(JSONB)
+    source: Mapped[str]
+
+
+class PredictionEvidence(Base):
+    __tablename__ = "prediction_evidence"
+    __table_args__ = (CheckConstraint("role IN ('supporting', 'contradicting')", name="role"),)
+
+    prediction_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("root_cause_predictions.id"), primary_key=True
+    )
+    evidence_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("investigation_evidence.id"), primary_key=True
+    )
+    role: Mapped[str] = mapped_column(primary_key=True)
+
+
+class Recommendation(Row, Base):
+    """A copy of the approved action, so that later edits cannot rewrite history."""
+
+    __tablename__ = "recommendations"
+    __table_args__ = (
+        UniqueConstraint("investigation_id", "rank"),
+        CheckConstraint("status IN ('pending', 'approved', 'rejected')", name="status"),
+        CheckConstraint(
+            "(status = 'pending') = (decided_by IS NULL AND decided_at IS NULL)", name="decision"
+        ),
+    )
+
+    investigation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("investigations.id"))
+    rank: Mapped[int]
+    service_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("services.id"))
+    action_id: Mapped[str]
+    title: Mapped[str]
+    reason: Mapped[str]
+    action: Mapped[str]
+    risk: Mapped[str]
+    verification: Mapped[str]
+    rollback: Mapped[str]
+    prevention: Mapped[str]
+    status: Mapped[str] = mapped_column(server_default="pending")
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    decided_at: Mapped[datetime | None]
+
+
+class HumanFeedback(Row, Base):
+    """What a person thinks of the result. The newest entry counts."""
+
+    __tablename__ = "human_feedback"
+    __table_args__ = (
+        CheckConstraint("verdict IN ('correct', 'partly_correct', 'incorrect')", name="verdict"),
+    )
+
+    investigation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("investigations.id"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    verdict: Mapped[str]
+    corrected_service_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("services.id"))
+    comment: Mapped[str | None]
+
+
+class AgentExecution(Row, Base):
+    """One run of one workflow step. `attempt` says which worker claim ran it."""
+
+    __tablename__ = "agent_executions"
+    __table_args__ = (
+        CheckConstraint("status IN ('running', 'completed', 'failed')", name="status"),
+        CheckConstraint("(status = 'running') = (finished_at IS NULL)", name="finished"),
+    )
+
+    investigation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("investigations.id"), index=True)
+    step: Mapped[str]
+    attempt: Mapped[int]
+    status: Mapped[str] = mapped_column(server_default="running")
+    finished_at: Mapped[datetime | None]
+    error_code: Mapped[str | None]
+
+
+class AgentToolCall(Row, Base):
+    """What the model asked for. `evidence_ref` is empty when the request was refused."""
+
+    __tablename__ = "agent_tool_calls"
+
+    agent_execution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agent_executions.id"), index=True
+    )
+    tool: Mapped[str]
+    arguments: Mapped[str]  # as the model wrote them, so not always valid JSON
+    evidence_ref: Mapped[str | None]
 
 
 class ApiCall(Row, Base):

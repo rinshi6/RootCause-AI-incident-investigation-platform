@@ -7,8 +7,8 @@
 | 3. Dataset processing | Done |
 | 4. Database and backend | Done |
 | 5. Statistical anomaly detection | Done |
-| 6. OpenAI integration | Done locally with simulated replies; CI and a real call are open |
-| 7. LangGraph workflow | Not started |
+| 6. OpenAI integration | Done with simulated replies; a real call is open |
+| 7. LangGraph workflow | Done locally with simulated replies; CI and a paid evaluation are open |
 | 8. Retrieval | Not started |
 | 9. Frontend | Not started |
 | 10. Evaluation | Not started |
@@ -88,6 +88,20 @@
 - [x] 85 unit, 4 dataset and 38 integration tests pass locally
 - [x] Phase guide: [docs/learning/phase-06.md](docs/learning/phase-06.md)
 - [ ] One real call with `uv run python -m rootcause.llm --pay` (at most $0.003)
+- [x] CI passes on GitHub (2026-12-25)
+
+## Phase 7
+
+- [x] A full investigation completes, from the request to the report, with a simulated model
+- [x] After a crash, the next worker continues and does not repeat paid model calls
+- [x] A failed analyzer gives a partial report that names the gap
+- [x] The verifier rejects a planted false citation and a planted wrong number; after a second violation the statistics answer
+- [x] A model that obeys injected text completely changes nothing in the result
+- [x] Recommendations come from an approved list and wait for a person's decision
+- [x] Real API and worker processes complete 30 statistical investigations with reports; the typical one takes 0.42 s
+- [x] 145 unit, 4 dataset and 52 integration tests pass locally
+- [x] Phase guide: [docs/learning/phase-07.md](docs/learning/phase-07.md)
+- [ ] Paid evaluation: `uv run python -m rootcause.evaluation.model`
 - [ ] CI passes on GitHub
 
 ## Known gaps
@@ -95,8 +109,10 @@
 - Memory and disk on the development machine are tight. Later phases must process one case at a time, and RE2 must not be extracted in full.
 - On the development machine, the `.venv` activation scripts still point to an old folder. `uv run` is not affected.
 - On a development machine one person can read every password in `.env`, so the separation of roles protects against mistakes, not against that person. In a deployment each process must receive only its own secrets.
-- Packet loss in a service that many others call is blamed on the callers. This needs the call graph (Phase 7).
+- Packet loss in a service that many others call is blamed on the callers by the statistics. The model now sees the call graph; whether that helps is not measured.
+- Whether a real model resists injected text is not tested. The tests assume that it does not, and check that the code around it holds.
+- The approved actions were written for this project and have not been reviewed by an operations team.
 - Validation has been looked at twice, so its scores are slightly optimistic. The test cases have only been part of the Phase 1 check and the BARO cross-check.
 - RE1-SS, RE1-TT and all RE2 archives have not been inspected.
-- Token counts in the cost estimate are assumptions until Phase 6.
+- Token counts in the cost estimate are assumptions until the first paid evaluation.
 - The table in section 6.3 of the dataset analysis, and three checks named in section 5 of the anomaly detection document, came from exploratory scripts that are not in the repository.

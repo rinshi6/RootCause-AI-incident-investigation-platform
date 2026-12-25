@@ -1,4 +1,4 @@
-"""Ask a model a question and get back a validated object.
+"""Ask a model a question and get back a validated object, or the tools it wants to use.
 
 There is one retry loop, here. The SDK's own retries are off: they would be invisible to
 the ledger, and two nested loops multiply the number of calls.
@@ -9,7 +9,7 @@ import hashlib
 import json
 import random
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -50,6 +50,45 @@ _BILLING_CODES = {
 }
 
 
+def _strict_schema(model: type[BaseModel]) -> dict[str, Any]:
+    return dict(pydantic_function_tool(model)["function"]["parameters"])
+
+
+@dataclass(frozen=True)
+class Tool:
+    """Something the model may ask for. The caller decides what happens then."""
+
+    name: str
+    description: str
+    arguments: type[BaseModel]
+
+    @property
+    def definition(self) -> dict[str, Any]:
+        return {
+            "type": "function",
+            "name": self.name,
+            "description": self.description,
+            "parameters": _strict_schema(self.arguments),
+            "strict": True,
+        }
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    call_id: str
+    name: str
+    arguments: str  # JSON written by the model, not validated yet
+
+
+@dataclass(frozen=True)
+class Turn[T: BaseModel]:
+    """Either an answer or tool calls."""
+
+    answer: T | None
+    calls: tuple[ToolCall, ...]
+    items: list[dict[str, Any]]  # to be sent back in the `history` of the next request
+
+
 @dataclass(frozen=True)
 class ModelRequest[T: BaseModel]:
     step: str  # what the call is for, as shown in the cost records
@@ -57,17 +96,19 @@ class ModelRequest[T: BaseModel]:
     data: str  # untrusted: telemetry, logs, retrieved documents
     answer: type[T]
     max_output_tokens: int  # includes reasoning
+    tools: Sequence[Tool] = ()
+    history: Sequence[dict[str, Any]] = ()  # earlier turns: the provider stores nothing
+    must_answer: bool = False  # tools stay in the prompt but cannot be called
 
     @property
     def schema(self) -> dict[str, Any]:
-        schema = pydantic_function_tool(self.answer)["function"]["parameters"]
-        return dict(schema)
+        return _strict_schema(self.answer)
 
     @property
     def prompt_version(self) -> str:
-        """Changes whenever the prompt or the answer format does, so nobody can forget it."""
-        text = json.dumps([self.instructions, self.schema], sort_keys=True)
-        return hashlib.sha256(text.encode()).hexdigest()[:12]
+        """Changes whenever the prompt or a format does, so nobody can forget it."""
+        parts = [self.instructions, self.schema, *(tool.definition for tool in self.tools)]
+        return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:12]
 
 
 class ModelClient:
@@ -94,6 +135,13 @@ class ModelClient:
         self._open_until = float("-inf")
 
     async def respond[T: BaseModel](self, request: ModelRequest[T], ledger: Ledger) -> T:
+        """For requests without tools."""
+        turn = await self.take_turn(request, ledger)
+        if turn.answer is None:
+            raise ModelOutputError("the model called a tool instead of answering")
+        return turn.answer
+
+    async def take_turn[T: BaseModel](self, request: ModelRequest[T], ledger: Ledger) -> Turn[T]:
         if self._clock() < self._open_until:
             raise ModelUnavailableError("the model failed repeatedly; waiting before a new try")
         try:
@@ -106,13 +154,13 @@ class ModelClient:
                 log.error("model_circuit_opened", seconds=OPEN_S)
             raise
         self._failures = 0
-        return _read_answer(response, request.answer)
+        return _read_turn(response, request)
 
     def _payload(self, request: ModelRequest[Any]) -> dict[str, Any]:
-        return {
+        payload = {
             "model": self._model,
             "instructions": request.instructions,
-            "input": request.data,
+            "input": [{"role": "user", "content": request.data}, *request.history],
             "max_output_tokens": request.max_output_tokens,
             "reasoning": {"effort": self._effort},
             "text": {
@@ -126,6 +174,10 @@ class ModelClient:
             "service_tier": "default",  # the tier that our prices are for
             "store": False,
         }
+        if request.tools:
+            payload["tools"] = [tool.definition for tool in request.tools]
+            payload["tool_choice"] = "none" if request.must_answer else "auto"
+        return payload
 
     def max_cost(self, request: ModelRequest[Any]) -> PlannedCall:
         payload = self._payload(request)
@@ -209,15 +261,27 @@ def _server_delay(error: APIStatusError) -> float | None:
     return delay if delay is not None and delay > 0 else None
 
 
-def _read_answer[T: BaseModel](response: Response, answer: type[T]) -> T:
+def _read_turn[T: BaseModel](response: Response, request: ModelRequest[T]) -> Turn[T]:
     if response.status != "completed":
         reason = response.incomplete_details.reason if response.incomplete_details else None
         raise ModelOutputError(f"the answer is {response.status}: {reason}")
+    items = [item.to_dict() for item in response.output]
+    calls = tuple(
+        ToolCall(item.call_id, item.name, item.arguments)
+        for item in response.output
+        if item.type == "function_call"
+    )
+    if calls:
+        if request.must_answer:
+            raise ModelOutputError("the model called a tool instead of answering")
+        return Turn(None, calls, items)
     for item in response.output:
         if item.type == "message" and any(part.type == "refusal" for part in item.content):
             raise ModelRefusedError("the model declined to answer")
+    # PostgreSQL cannot store this character, and no answer needs it.
+    text = response.output_text.replace("\\u0000", "")
     try:
-        return answer.model_validate_json(response.output_text)
+        return Turn(request.answer.model_validate_json(text), (), items)
     except ValidationError as error:
         fields = sorted({".".join(map(str, e["loc"])) or "whole answer" for e in error.errors()})
         raise ModelOutputError(f"the answer does not match its schema: {fields}") from None

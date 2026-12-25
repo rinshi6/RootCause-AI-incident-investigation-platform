@@ -44,7 +44,11 @@ def create_engine(url: URL) -> AsyncEngine:
         max_overflow=5,
         pool_timeout=5,
         pool_pre_ping=True,
-        connect_args={"connect_timeout": 5, "options": "-c statement_timeout=10000"},
+        connect_args={
+            "connect_timeout": 5,
+            # Without the time zone, results would show times the way the server is set up.
+            "options": "-c statement_timeout=10000 -c timezone=UTC",
+        },
     )
 
 

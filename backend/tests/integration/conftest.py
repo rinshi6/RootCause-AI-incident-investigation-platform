@@ -20,6 +20,7 @@ from rootcause.identity.models import Role
 from rootcause.identity.service import create_token, new_user
 from rootcause.manage import alembic_config, migrate
 from rootcause.processing.build import build
+from rootcause.worker import Tools, open_tools
 
 from ..unit.test_processing import raw_case
 
@@ -97,17 +98,24 @@ async def sessions(settings: Settings) -> AsyncIterator[Sessions]:
 
 
 @pytest.fixture
+async def tools(settings: Settings) -> AsyncIterator[Tools]:
+    """What a worker needs. Its model client has a key that no server accepts."""
+    async with open_tools(settings) as tools:
+        yield tools
+
+
+@pytest.fixture
 def investigate(
     client: TestClient, tokens: dict[Role, dict[str, str]]
-) -> Callable[[], tuple[str, str]]:
+) -> Callable[..., tuple[str, str]]:
     """Queue an investigation of a newly imported incident; return both IDs."""
 
-    def queue() -> tuple[str, str]:
+    def queue(**body: object) -> tuple[str, str]:
         client.post("/api/v1/datasets/import", json={"dataset": "demo"}, headers=tokens[Role.ADMIN])
         listed = client.get("/api/v1/incidents", headers=tokens[Role.VIEWER]).json()
         incident = listed["items"][0]["id"]
         response = client.post(
-            f"/api/v1/incidents/{incident}/investigate", json={}, headers=tokens[Role.ENGINEER]
+            f"/api/v1/incidents/{incident}/investigate", json=body, headers=tokens[Role.ENGINEER]
         )
         assert response.status_code == 202, response.text
         return incident, response.json()["id"]

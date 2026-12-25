@@ -1,6 +1,6 @@
 # Architecture decisions
 
-Each entry records the choice, the reason, and what would change it. Entries 1 to 15 were **accepted** on 2026-12-24, and entries 16 to 18 on 2026-12-25 after the dataset was re-checked. Entries 19 to 22 were made while building Phase 4, entries 23 to 26 while building Phase 5, and entries 27 to 31 while building Phase 6. All three groups are open for review.
+Each entry records the choice, the reason, and what would change it. Entries 1 to 15 were **accepted** on 2026-12-24, and entries 16 to 18 on 2026-12-25 after the dataset was re-checked. Entries 19 to 22 were made while building Phase 4, entries 23 to 26 while building Phase 5, entries 27 to 31 while building Phase 6, and entries 32 to 38 while building Phase 7. These four groups are open for review.
 
 | # | Decision | Alternatives | Why | Reconsider when |
 |---|---|---|---|---|
@@ -35,6 +35,13 @@ Each entry records the choice, the reason, and what would change it. Entries 1 t
 | 29 | One retry loop of our own, with the SDK's retries off | SDK retries | Each attempt may cost money, so the ledger must see each one | The SDK offers a hook for every attempt |
 | 30 | Tests replace the network, not the model client | A fake client class | Retries, headers and response parsing are where mistakes happen, and a fake class would skip them | Not expected |
 | 31 | The prompt version is a hash of the instructions and the answer schema | Version numbers kept by hand | Nobody can forget to raise it | Not expected |
+| 32 | A LangGraph graph with one model turn per step, checkpointed in PostgreSQL before the next step | A loop inside one function; our own checkpoint table | A crash loses at most the call in progress; parallel steps and resuming are solved and tested by others | The checkpoints cost more time than they save |
+| 33 | Checkpoints may contain plain data only | LangGraph's default | The default imports and runs any function that a checkpoint names, so write access to one table would mean control of the worker | Never |
+| 34 | The model chooses approved actions by ID | The model writes or adapts the action | Risk, verification and rollback stay as reviewed; an invented action is impossible | Engineers miss actions that fit the situation |
+| 35 | Approved actions are a file, approved by code review | A table with an approval process | History, review and rollback come with Git | People without repository access need to edit them |
+| 36 | The graph ends before the human decision | Pausing the graph with an interrupt | Nothing runs after a decision, so a paused graph would only be another state to manage | A step follows an approval |
+| 37 | Progress is sent as complete snapshots | One event per change with replay | A reload or lost connection needs no special case | Progress grows beyond a few kilobytes |
+| 38 | The call graph of Online Boutique is written into the code, from its Kubernetes manifests | Learning it from traces | RE1 has no traces, and the manifests name every address | A dataset with traces is used |
 
 ## Technology introduced later, and the trigger
 

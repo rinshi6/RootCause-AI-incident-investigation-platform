@@ -45,6 +45,25 @@ def message(*content: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def called(*calls: tuple[str, dict[str, Any]]) -> httpx2.Response:
+    """The model asks for tools. Without storage, its reasoning comes back encrypted."""
+    items: list[dict[str, Any]] = [
+        {"id": "rs_1", "type": "reasoning", "summary": [], "encrypted_content": "secret-thoughts"}
+    ]
+    for position, (name, arguments) in enumerate(calls):
+        items.append(
+            {
+                "id": f"fc_{position}",
+                "type": "function_call",
+                "call_id": f"call_{position}",
+                "name": name,
+                "arguments": json.dumps(arguments),
+                "status": "completed",
+            }
+        )
+    return completed(output=items)
+
+
 def failure(status: int, code: str = "", **headers: str) -> httpx2.Response:
     names = {name.replace("_", "-"): value for name, value in headers.items()}
     error = {"message": "secret detail", "type": "error", "code": code}

@@ -82,6 +82,10 @@ AC@1 of sustained shift, onset detected. **Packet loss is the open problem.** Wh
 
 No scoring of single metrics can fix this, because the evidence is in *who calls whom*. This is a clear opening for the model in Phase 7, which gets the call graph as a tool.
 
+**Since Phase 7,** the evidence also lists services whose callers became slow together. In all 5 validation cases with packet loss, `productcatalogservice` is at the top of that list. Read this with care: the list was designed *after* seeing this failure, so the validation cases no longer test it fairly. On the 5 development cases with packet loss that raise an alarm, it names the right service once and never first. The statistical ranking does not use the list. Whether the model makes good use of it has not been measured yet.
+
+**Two ways to count.** The product stays silent below the alarm threshold, and a silent case counts as wrong there. That lowers AC@1 on development from 0.94 to 0.86 (5 of 50 cases abstain). Validation stays at 0.80. `rootcause.evaluation.model` uses this stricter count for the model and the statistics alike.
+
 ## 7. What the short window costs
 
 The canonical windows are cut to 480 seconds to remove leakage. With the full recordings, sustained shift scores 0.96 instead of 0.94 on development and the same 0.80 on validation. Z-score and change point are affected more, in both directions. The leakage control costs our method next to nothing.

@@ -73,6 +73,11 @@ def test_highest_cost_covers_every_kind_of_usage() -> None:
         highest_cost(LUNA, MAX_INPUT_TOKENS, 1)
 
 
+async def test_null_characters_are_removed() -> None:
+    client, _, ledger, _ = make(completed('{"service": "ca\\u0000rt", "reason": "cpu"}'))
+    assert (await client.respond(REQUEST, ledger)).service == "cart"
+
+
 async def test_answer_is_validated_and_paid() -> None:
     client, server, ledger, _ = make(completed())
     answer = await client.respond(REQUEST, ledger)
@@ -81,7 +86,9 @@ async def test_answer_is_validated_and_paid() -> None:
 
     (sent,) = server.requests
     assert (sent["store"], sent["service_tier"]) == (False, "default")
-    assert (sent["instructions"], sent["input"]) == ("Find the cause.", "cart: café 9")
+    assert sent["instructions"] == "Find the cause."
+    assert sent["input"] == [{"role": "user", "content": "cart: café 9"}]
+    assert "tools" not in sent
     schema = sent["text"]["format"]
     assert schema["strict"] is True
     assert schema["schema"]["additionalProperties"] is False

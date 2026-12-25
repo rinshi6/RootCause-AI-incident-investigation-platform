@@ -56,6 +56,11 @@ def test_sign_in_and_rate_limit(client: TestClient, tokens: Tokens, settings: Se
 @pytest.mark.parametrize(
     ("method", "path", "allowed_from"),
     [
+        ("GET", "/api/v1/incidents/{id}/report", Role.VIEWER),
+        ("GET", "/api/v1/incidents/{id}/recommendations", Role.VIEWER),
+        ("POST", "/api/v1/incidents/{id}/feedback", Role.ENGINEER),
+        ("POST", "/api/v1/incidents/{id}/recommendations/{id}/decision", Role.ENGINEER),
+        ("GET", "/api/v1/investigations/{id}/events", Role.VIEWER),
         ("GET", "/api/v1/datasets", Role.VIEWER),
         ("GET", "/api/v1/incidents", Role.VIEWER),
         ("POST", "/api/v1/incidents", Role.ENGINEER),

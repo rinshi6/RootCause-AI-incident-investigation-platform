@@ -3,38 +3,42 @@
 from rootcause.core.errors import DomainError
 
 
-class BudgetExceededError(DomainError):
+class ModelError(DomainError):
+    """The caller can continue without the model."""
+
+
+class BudgetExceededError(ModelError):
     """The call was not made, because it might have cost more than is left."""
 
     status = 409
     code = "budget_exceeded"
 
 
-class ModelNotConfiguredError(DomainError):
+class ModelNotConfiguredError(ModelError):
     status = 503
     code = "model_not_configured"
 
 
-class ModelUnavailableError(DomainError):
+class ModelUnavailableError(ModelError):
     """Overload, rate limits or network trouble. A later call may work."""
 
     status = 503
     code = "model_unavailable"
 
 
-class ModelRejectedError(DomainError):
+class ModelRejectedError(ModelError):
     """A wrong key, an empty account or an invalid request. Repeating does not help."""
 
     status = 502
     code = "model_rejected"
 
 
-class ModelRefusedError(DomainError):
+class ModelRefusedError(ModelError):
     status = 502
     code = "model_refused"
 
 
-class ModelOutputError(DomainError):
+class ModelOutputError(ModelError):
     """The answer was cut off or does not match its schema."""
 
     status = 502

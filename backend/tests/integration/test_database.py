@@ -36,6 +36,10 @@ def test_migrations_match_the_models(admin: AdminSettings) -> None:
         "DELETE FROM audit_logs",
         "UPDATE users SET role = 'admin'",
         "CREATE TABLE extra (id int)",
+        "CREATE TABLE checkpoints.extra (id int)",
+        "UPDATE recommendations SET action = 'x'",
+        "UPDATE investigation_evidence SET summary = 'x'",
+        "DELETE FROM human_feedback",
     ],
 )
 def test_inference_role_is_denied(settings: Settings, statement: str) -> None:

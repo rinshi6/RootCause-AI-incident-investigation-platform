@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design, partly built. The RE1-OB data pipeline, the database, the API for incidents, the worker and the statistical analysis exist so far. The OpenAI client with its spending limit is ready, but investigations do not call a model yet. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
+Status: design, partly built. The RE1-OB data pipeline, the database, the API for incidents, the worker, the statistical analysis and the investigation workflow with its model step exist so far. Retrieval, log and trace analysis and the dashboard do not. The model has only been tested with simulated replies. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
 
 ## 1. Principles
 
@@ -25,8 +25,6 @@ flowchart TB
     INC["incidents"]
     INV["investigation: LangGraph"]
     RET["retrieval"]
-    REC["remediation"]
-    REV["review"]
     NOT["notification"]
     OBS["observability"]
   end
@@ -39,13 +37,11 @@ flowchart TB
   UI --> API
   API --> INC
   API --> INV
-  API --> REV
   ING --> PROC
   PROC --> FS
   ING --> LAB
   INV --> ANOM
   INV --> RET
-  INV --> REC
   INV --> NOT
   ANOM --> FS
   INC --> PG
@@ -70,8 +66,8 @@ The API and the worker run the same codebase as two processes. The evaluation ru
 | Incident management | `incidents` | Probably never; it is the core |
 | Agent orchestration and root cause analysis | `investigation` | Workers need separate scaling (second candidate) |
 | Historical retrieval | `retrieval` | Other products need it |
-| Recommendation | `remediation` | Not expected |
-| Human review | `review` | Not expected |
+| Recommendation | `investigation` (approved actions) | Not expected |
+| Human review | `investigation` (decisions and feedback) | Not expected |
 | Evaluation | `evaluation` | Already isolated |
 | Notification | `notification` | Many channels exist |
 | Observability | `observability` | It is a library, not a service |
@@ -130,42 +126,47 @@ sequenceDiagram
 
 ## 3. Agent workflow
 
-Three steps always call a model, and log analysis may do so. The others are ordinary Python, because a z-score needs no language model.
+In the model variants, two steps call a model: root cause and advice. The others are ordinary Python, because a z-score needs no language model.
+
+**Built in Phase 7** (step names as in the code):
 
 ```mermaid
 flowchart TD
-  S([Start]) --> O["Orchestrator: load incident, check data, set budget"]
-  O --> M["Metrics analysis"]
-  O --> L["Log analysis"]
-  O --> T["Trace analysis"]
-  M --> G["Merge evidence ledger"]
-  L --> G
-  T --> G
-  G --> H["Historical retrieval"]
-  H --> Q{"Any anomaly found?"}
-  Q -->|no| AB["Abstain"]
-  Q -->|yes| R["Root cause analysis (LLM + tools)"]
-  R --> V{"Verifier passes?"}
-  V -->|"no, first time"| R
-  V -->|"no, second time"| F["Fall back to statistical ranking"]
-  V -->|yes| RM["Remediation (LLM)"]
-  F --> RP["Report"]
-  AB --> RP
-  RM --> RP["Report (template + LLM summary)"]
-  RP --> HR["Human review: graph pauses"]
-  HR --> E([End])
+  S([Start]) --> M["metrics"]
+  S --> D["dependencies"]
+  M --> C["collect: number the evidence"]
+  D --> C
+  C -->|"nothing unusual"| E([End: abstain])
+  C -->|"statistical variant"| ST["statistics"]
+  C -->|"model variant"| R["root_cause: one model turn"]
+  R -->|"asks for tools"| T["tools"]
+  T --> R
+  R -->|answers| V{"verify"}
+  V -->|"rejected, first time"| R
+  V -->|"rejected, second time"| ST
+  R -->|"model fails or budget is used up"| ST
+  V -->|"model abstains"| E
+  V -->|accepted| A["advice (model)"]
+  A -->|"model fails"| SA["standard_advice (rules)"]
+  ST --> SA
+  A --> E2([End])
+  SA --> E2
 ```
+
+**Added later:** log and trace analyzers run next to the first two when such telemetry exists. Historical retrieval (Phase 8) runs after `collect`.
+
+The graph ends with recommendations in the state `pending`. A person decides through the API, and the graph does not wait for that, because no step follows the decision. The report is put together from the database when somebody asks for it.
 
 | Requested agent | Implementation | Model call |
 |---|---|---|
-| A. Orchestrator | Rule-based routing on available data; LangGraph handles parallelism | No |
+| A. Orchestrator | The order of the steps in the graph; LangGraph handles parallelism | No |
 | B. Logs | Template mining, frequency change, first error, stack traces | Optional: name an unusual error group |
 | C. Metrics | Detectors, scoring, first-anomaly time | No |
-| D. Traces | Span statistics, combined dependency graph, propagation | No |
+| D. Traces | Static call graph and shared dependencies now; span statistics when traces exist | No |
 | E. History | Hybrid search | Embedding only |
 | F. Root cause | Tool-using reasoning loop | **Yes** |
-| G. Remediation | Selects from approved runbooks and adapts | **Yes** |
-| H. Report | Template filled from the database; the model writes the summary | **Yes** |
+| G. Remediation | Chooses approved actions by ID and gives a reason; cannot change their text | **Yes**, in the same call as the summary |
+| H. Report | Built from the database on request; the model writes the summary | **Yes**, see above |
 | I. Evaluation | Deterministic scorers, run offline outside this graph | Judge for unsupported claims only |
 
 History retrieval runs *after* the analyzers because its query is built from what they find.
@@ -192,18 +193,18 @@ All variants receive the same incidents and the same statistical evidence, so a 
 
 ```python
 class Evidence(BaseModel):
-    id: str  # "E-007", assigned by code, never by the model
-    kind: Literal["metric", "log", "trace", "topology", "history"]
+    id: str  # "E-07", assigned by code, never by the model
+    kind: Literal["metric", "topology"]  # logs, traces and history follow with their data
     service: str | None
-    observed_at: datetime | None
+    observed_at: int | None
     summary: str  # generated by a template
-    values: dict[str, float]  # numbers the verifier checks against
+    values: dict[str, float]  # the only numbers that an explanation may contain
     source: str  # tool name and arguments, so it can be recomputed
 
 
 class Hypothesis(BaseModel):
     service: str
-    fault_type: str | None  # None when the evidence does not show it
+    fault_type: FaultType | None  # None when the evidence does not show it
     support: Literal["strong", "moderate", "weak"]
     reasoning: str
     supporting: list[str]  # evidence IDs, at least one
@@ -215,16 +216,9 @@ class RootCauseAnswer(BaseModel):
     abstain_reason: str | None
     hypotheses: list[Hypothesis]  # ranked, at most 5
     symptoms: list[str]  # services judged to be victims
-
-
-class InvestigationState(TypedDict):
-    investigation_id: str
-    evidence: Annotated[list[Evidence], merge_by_id]  # safe for parallel nodes
-    node_errors: Annotated[list[NodeError], operator.add]
-    answer: RootCauseAnswer | None
-    verifier_attempts: int
-    cost_usd: Annotated[Decimal, operator.add]
 ```
+
+The state of the graph is a `TypedDict` of plain data: findings, numbered evidence, the conversation with the model, counters and the result. Telemetry, the model client and the ledger are in a separate `Context`, which each worker creates anew. Parallel steps only append to `findings` and `gaps`; numbers are given afterwards in one place.
 
 `support` is a word and not a percentage. Model-reported percentages are uncalibrated, and we should not display a number we cannot defend.
 
@@ -234,10 +228,10 @@ Plain Python that rejects an answer when:
 
 - a cited evidence ID does not exist in this investigation;
 - a named service is not in the incident's service list;
-- a hypothesis has no supporting evidence;
+- a hypothesis has no supporting evidence about the service it names;
 - a number in the reasoning does not match a value in the cited evidence, within rounding.
 
-The first failure is returned to the model as feedback. The second triggers the statistical fallback, marked as such in the report. This catches invented references and numbers. It does **not** prove that the reasoning is sound; the evaluation measures that.
+The first failure is returned to the model as feedback. The second triggers the statistical fallback, marked as such in the report. This catches invented references and numbers. It does **not** prove that the reasoning is sound; the evaluation measures that. Numbers written as words are not checked.
 
 ### Main interfaces
 
@@ -254,6 +248,9 @@ class TelemetryStore(Protocol):
 
 class ModelClient:
     async def respond[T: BaseModel](self, request: ModelRequest[T], ledger: Ledger) -> T: ...
+    async def take_turn[T: BaseModel](
+        self, request: ModelRequest[T], ledger: Ledger
+    ) -> Turn[T]: ...
 
 
 class Ledger(Protocol):  # one implementation per investigation, one in memory
@@ -277,14 +274,13 @@ There is one model client. Tests replace the network below the OpenAI SDK instea
 | `detect_anomalies` | Ranked anomalies for given services |
 | `calculate_correlations` | Lagged correlation between two series |
 | `get_service_dependencies` | Callers and callees |
-| `get_service_logs` | Log templates with counts and up to 5 samples |
-| `get_distributed_traces` | Span statistics and up to 3 example traces |
+| `get_service_logs` (when logs exist) | Log templates with counts and up to 5 samples |
+| `get_distributed_traces` (when traces exist) | Span statistics and up to 3 example traces |
 | `search_similar_incidents` | Permitted historical incidents (`llm_agentic_rag` only) |
-| `retrieve_runbooks` | Approved runbooks |
 
-`generate_incident_report` is a workflow step rather than a tool, because a report is always required.
+Two requested tools are not tools here. `generate_incident_report` always happens, so the model need not ask for it. The approved actions are few enough to be part of the advice prompt, which replaces `retrieve_runbooks`.
 
-**Tool rules.** The server adds the incident ID, so the model can never select another incident. Arguments are validated with Pydantic and an allowlist of services. Output size is capped. Each result becomes a new evidence item.
+**Tool rules.** The server adds the incident ID, so the model can never select another incident. Arguments are validated with Pydantic and an allowlist of services. Output size is capped, and at most 8 calls per turn and 6 turns are allowed. Each new result becomes an evidence item; asking the same question again returns the same item. Values are relative to the incident's own baseline.
 
 ### Failure handling
 
@@ -296,7 +292,8 @@ There is one model client. Tests replace the network below the OpenAI SDK instea
 | Budget would be exceeded | The highest possible cost is reserved **before** each attempt; finish with fallback |
 | Call times out | Its reservation stays, because the provider may have charged for it |
 | Billing or key problem | Not retried; statistical fallback |
-| Worker crash | Lease expires; another worker resumes from the LangGraph checkpoint |
+| Worker crash | Lease expires; another worker resumes from the LangGraph checkpoint, so finished model calls are not paid again |
+| The model breaks the rules twice, or refuses | Statistical fallback, with the reason in the result |
 | Duplicate request | `Idempotency-Key` returns the existing investigation |
 
 ### Prompt injection
@@ -364,8 +361,9 @@ erDiagram
     int rank
     uuid service_id FK
     float score
-    text fault_type "from Phase 7"
-    text support "from Phase 7"
+    text fault_type
+    text support
+    text reasoning
   }
   TELEMETRY_FILES {
     uuid id PK
@@ -384,7 +382,6 @@ erDiagram
   USERS ||--o{ HUMAN_FEEDBACK : gives
   USERS ||--o{ AUDIT_LOGS : causes
   HISTORICAL_INCIDENTS ||--o{ DOCUMENT_CHUNKS : split_into
-  RUNBOOKS ||--o{ DOCUMENT_CHUNKS : split_into
   EVAL_LABELS ||--o{ EVAL_RESULTS : scored_against
   EVAL_RUNS ||--o{ EVAL_RESULTS : contains
   USERS {
@@ -403,7 +400,6 @@ erDiagram
   DOCUMENT_CHUNKS {
     uuid id PK
     uuid historical_incident_id FK
-    uuid runbook_id FK
     text content
     vector embedding
     text embedding_model
@@ -443,14 +439,15 @@ The three metadata tables requested for logs, metrics and traces are combined in
 | `service_dependencies` | `caller_id`, `callee_id`, `origin` (static or traces); unique pair |
 | `incident_events` | `incident_id`, `occurred_at`, `kind`, `details` |
 | `anomalies` | `investigation_id`, `service_id`, `metric`, `detector`, `score`, `baseline`, `observed`, `first_seen_at` |
-| `agent_executions` | `investigation_id`, `node`, `status`, `attempt`, `started_at`, `finished_at`, `error_type` |
-| `agent_tool_calls` | `agent_execution_id`, `tool`, `arguments`, `status`, `duration_ms` |
+| `agent_executions` | `investigation_id`, `step`, `status`, `attempt`, `finished_at`, `error_code`; `created_at` is the start |
+| `agent_tool_calls` | `agent_execution_id`, `tool`, `arguments`, `evidence_ref` (empty when refused) |
 | `api_usage` | `investigation_id`, `step`, `model`, `prompt_version`, `status` (reserved, completed or rejected), input, cached, cache-write, output and reasoning tokens, `cost_usd`, `duration_ms`, `response_id` |
 | `prediction_evidence` | `prediction_id`, `evidence_id`, `role` (supporting or contradicting) |
-| `recommendations` | `investigation_id`, `runbook_id`, `action`, `risk`, `verification`, `rollback`, `approval_status`, `approved_by` |
+| `recommendations` | `investigation_id`, `rank`, `service_id`, `action_id`, a copy of the approved text (`title`, `action`, `risk`, `verification`, `rollback`, `prevention`), `reason`, `status`, `decided_by`, `decided_at` |
 | `human_feedback` | `investigation_id`, `user_id`, `verdict`, `corrected_service_id`, `comment` |
-| `runbooks` | `title`, `content`, `approved_by`, `approved_at` |
 | `audit_logs` | `user_id`, `action`, `target_type`, `target_id`, `request_id` |
+
+The approved actions are a file in the repository, `investigation/runbooks.toml`. Approval means a reviewed change of that file. LangGraph keeps its tables in the schema `checkpoints`, and the checkpoints of an investigation are deleted when its result is saved.
 
 **Isolation.** `EVAL_*` tables live in the `eval` schema, without the prefix (`eval.labels`). The API and the worker log in as `app_inference`, which has no privileges there and cannot change users or existing audit entries. Label import and scoring log in as `app_evaluation`. Only the admin commands use the owner. An integration test connects as that role and expects "permission denied".
 
@@ -480,12 +477,13 @@ All paths start with `/api/v1`. Errors use RFC 9457 problem details with a `requ
 | GET `/incidents/{id}` | Viewer | 4 | Detail |
 | POST `/incidents/{id}/investigate` | Engineer | 4 | 202, investigation ID |
 | GET `/incidents/{id}/status` | Viewer | 4 | Latest investigation state |
-| GET `/investigations/{id}/events` | Viewer | 7 | SSE stream (added to the requested list) |
+| GET `/investigations/{id}/events` | Viewer | 7 | SSE stream of the progress (added to the requested list) |
 | GET `/incidents/{id}/metrics` | Viewer | 4 | Downsampled series |
 | GET `/incidents/{id}/logs`, `/traces` | Viewer | After MVP | 200, or 404 `telemetry_not_available` |
 | GET `/incidents/{id}/root-causes` | Viewer | 5 | Ranked predictions with evidence |
 | GET `/incidents/{id}/recommendations` | Viewer | 7 | Recommendations |
 | GET `/incidents/{id}/similar` | Viewer | 8 | Historical incidents |
+| POST `/incidents/{id}/recommendations/{id}/decision` | Engineer | 7 | Approve or reject, once (added to the requested list) |
 | GET `/incidents/{id}/report` | Viewer | 7 | Report JSON |
 | POST `/incidents/{id}/feedback` | Engineer | 7 | 201 |
 | POST `/evaluations/run` | Admin | 10 | 202 |
@@ -505,6 +503,8 @@ Idempotency-Key: 4f7a...
 {
   "abstained": false,
   "method": "llm_hybrid_rag",
+  "answered_by": "model",
+  "fallback_reason": null,
   "root_causes": [
     {
       "rank": 1,
@@ -519,7 +519,7 @@ Idempotency-Key: 4f7a...
 }
 ```
 
-SSE events: `node_started`, `evidence_added`, `node_completed`, `node_failed`, `completed`, `failed`. Each has an increasing `id`, so a browser that reconnects resumes using `Last-Event-ID`.
+The SSE stream sends one kind of event, `progress`: the status, the cost and all steps so far, again after every change. The stream ends when the investigation does. Because each event is complete, a browser that reconnects needs no `Last-Event-ID`.
 
 ## 7. Deployment
 
@@ -570,11 +570,9 @@ rootcause-ai/
 │   │   ├── anomaly/          detectors, service ranking
 │   │   ├── identity/         users, tokens, audit log
 │   │   ├── incidents/        incidents, telemetry reader, replay clock
-│   │   ├── investigation/    graph, nodes, tools, verifier, prompts/
+│   │   ├── investigation/    graph, tools, verifier, prompts, approved actions, reports
 │   │   ├── llm/              OpenAI client, prices, spending ledger
 │   │   ├── retrieval/        chunking, embeddings, BM25, fusion
-│   │   ├── remediation/      runbook selection
-│   │   ├── review/           feedback
 │   │   ├── notification/     webhook
 │   │   ├── evaluation/       scorers, runner (own DB role)
 │   │   ├── manage.py         admin commands: migrate, create-user, import-labels
@@ -583,7 +581,6 @@ rootcause-ai/
 │   └── tests/                unit/, integration/, dataset/, e2e/
 ├── frontend/                 Next.js app
 ├── data/                     git-ignored: raw/, processed/, eval/ (labels)
-├── knowledge/runbooks/       runbooks we write
 ├── experiments/              evaluation configs and result summaries
 ├── pipelines/                Phase 11: PySpark, Databricks
 ├── infra/                    Phases 12 and 13: Terraform, Grafana, Prometheus

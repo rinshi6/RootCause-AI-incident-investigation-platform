@@ -10,6 +10,7 @@ from sqlalchemy import URL
 
 INFERENCE_ROLE = "app_inference"
 EVALUATION_ROLE = "app_evaluation"
+CHECKPOINT_SCHEMA = "checkpoints"  # managed by LangGraph, not by our migrations
 
 
 class DatabaseSettings(BaseSettings):

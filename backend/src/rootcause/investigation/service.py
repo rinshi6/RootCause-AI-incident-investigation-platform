@@ -6,7 +6,6 @@ identifies the claim: a worker that lost its lease cannot write a late result.
 """
 
 import uuid
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
@@ -15,17 +14,21 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from rootcause.anomaly.analysis import MAX_SUSPECTS, NOTABLE_SCORE, Analysis
 from rootcause.anomaly.detectors import SustainedShift
 from rootcause.core.errors import ConflictError, NotFoundError
 from rootcause.incidents import service as incidents
+from rootcause.investigation.findings import Result
 from rootcause.investigation.models import (
     AnomalyRecord,
+    EvidenceRecord,
     Investigation,
+    PredictionEvidence,
+    Recommendation,
     RootCausePrediction,
 )
+from rootcause.investigation.runbooks import approved_actions
 
-Variant = Literal["statistical"]  # the model variants arrive with Phase 7
+Variant = Literal["statistical", "llm_no_rag"]  # the retrieval variants arrive with Phase 8
 MAX_ATTEMPTS = 3
 
 
@@ -154,15 +157,20 @@ def _time(second: int | None) -> datetime | None:
 
 
 async def complete(
-    session: AsyncSession, claim: Investigation, analysis: Analysis, telemetry: dict[str, Any]
+    session: AsyncSession, claim: Investigation, result: Result, telemetry: dict[str, Any]
 ) -> bool:
     """Save the result and all findings, or nothing if the claim is no longer current."""
-    onset = _time(analysis.onset)
+    onset = _time(result.onset)
     summary = {
         "telemetry": telemetry,
-        "abstained": analysis.abstain_reason is not None,
-        "abstain_reason": analysis.abstain_reason,
+        "abstained": result.abstained,
+        "abstain_reason": result.abstain_reason,
         "onset_at": onset.isoformat() if onset else None,
+        "answered_by": result.answered_by,
+        "fallback_reason": result.fallback_reason,
+        "text": result.summary,
+        "symptoms": result.symptoms,
+        "gaps": [gap.model_dump() for gap in result.gaps],
     }
     saved = await _update_claimed(
         session,
@@ -172,18 +180,39 @@ async def complete(
         finished_at=func.now(),
         summary=summary,
     )
-    if not saved or analysis.abstain_reason:
-        return saved
+    if not saved:
+        return False
 
     incident = await incidents.get_incident(session, claim.incident_id)
     ids = await incidents.service_ids(session, incident.project_id)
-    suspects = analysis.services[analysis.services >= NOTABLE_SCORE].head(MAX_SUSPECTS)
-    session.add_all(
-        RootCausePrediction(
-            investigation_id=claim.id, rank=rank, service_id=ids[str(name)], score=float(score)
+    evidence = {
+        item.id: EvidenceRecord(
+            id=uuid.uuid4(),
+            investigation_id=claim.id,
+            ref=item.id,
+            kind=item.kind,
+            service_id=ids[item.service] if item.service else None,
+            observed_at=_time(item.observed_at),
+            summary=item.summary,
+            values=item.values,
+            source=item.source,
         )
-        for rank, (name, score) in enumerate(suspects.items(), start=1)
-    )
+        for item in result.evidence
+    }
+    predictions = [
+        RootCausePrediction(
+            id=uuid.uuid4(),
+            investigation_id=claim.id,
+            rank=rank,
+            service_id=ids[suspect.service],
+            score=suspect.score,
+            fault_type=suspect.fault_type,
+            support=suspect.support,
+            reasoning=suspect.reasoning,
+        )
+        for rank, suspect in enumerate(result.suspects, start=1)
+    ]
+    session.add_all([*evidence.values(), *predictions])
     session.add_all(
         AnomalyRecord(
             investigation_id=claim.id,
@@ -195,56 +224,31 @@ async def complete(
             observed=anomaly.observed,
             first_seen_at=_time(anomaly.first_seen),
         )
-        for anomaly in analysis.anomalies
+        for anomaly in result.anomalies
+    )
+    approved = approved_actions()
+    session.add_all(
+        Recommendation(
+            investigation_id=claim.id,
+            rank=rank,
+            service_id=ids[choice.service],
+            reason=choice.reason,
+            action_id=choice.action_id,
+            **approved[choice.action_id].model_dump(exclude={"id", "signals"}),
+        )
+        for rank, choice in enumerate(result.actions, start=1)
+    )
+    await session.flush()  # the links below need the rows above
+    session.add_all(
+        PredictionEvidence(prediction_id=prediction.id, evidence_id=evidence[ref].id, role=role)
+        for prediction, suspect in zip(predictions, result.suspects, strict=True)
+        for role, refs in (
+            ("supporting", suspect.supporting),
+            ("contradicting", suspect.contradicting),
+        )
+        for ref in dict.fromkeys(refs)
     )
     return True
-
-
-@dataclass(frozen=True)
-class RootCause:
-    rank: int
-    service: str
-    score: float
-    anomalies: list[AnomalyRecord]
-
-
-async def root_causes(
-    session: AsyncSession, incident_id: uuid.UUID
-) -> tuple[Investigation, list[RootCause]]:
-    """The newest completed investigation and its suspects, with their evidence."""
-    incident = await incidents.get_incident(session, incident_id)
-    investigation = await session.scalar(
-        select(Investigation)
-        .where(
-            Investigation.incident_id == incident_id,
-            Investigation.status == "completed",
-            # Investigations from before the analysis existed only checked the telemetry.
-            Investigation.summary.has_key("abstained"),
-        )
-        .order_by(Investigation.created_at.desc(), Investigation.id.desc())
-        .limit(1)
-    )
-    if investigation is None:
-        raise NotFoundError("this incident has no completed investigation")
-    services = await incidents.service_ids(session, incident.project_id)
-    names = {service_id: name for name, service_id in services.items()}
-    predictions = await session.scalars(
-        select(RootCausePrediction)
-        .where(RootCausePrediction.investigation_id == investigation.id)
-        .order_by(RootCausePrediction.rank)
-    )
-    anomalies = await session.scalars(
-        select(AnomalyRecord)
-        .where(AnomalyRecord.investigation_id == investigation.id)
-        .order_by(AnomalyRecord.score.desc())
-    )
-    evidence: dict[uuid.UUID, list[AnomalyRecord]] = {}
-    for anomaly in anomalies:
-        evidence.setdefault(anomaly.service_id, []).append(anomaly)
-    return investigation, [
-        RootCause(p.rank, names[p.service_id], p.score, evidence.get(p.service_id, []))
-        for p in predictions
-    ]
 
 
 async def fail(session: AsyncSession, claim: Investigation, code: str, retry: bool) -> bool:

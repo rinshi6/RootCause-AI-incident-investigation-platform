@@ -21,6 +21,21 @@ class Service(Row, Base):
     name: Mapped[str]
 
 
+class ServiceDependency(Row, Base):
+    """The caller sends requests to the callee and waits for it."""
+
+    __tablename__ = "service_dependencies"
+    __table_args__ = (
+        UniqueConstraint("caller_id", "callee_id"),
+        CheckConstraint("caller_id <> callee_id", name="not_itself"),
+        CheckConstraint("origin IN ('static', 'traces')", name="origin"),
+    )
+
+    caller_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("services.id"))
+    callee_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("services.id"))
+    origin: Mapped[str]
+
+
 class Incident(Row, Base):
     __tablename__ = "incidents"
     __table_args__ = (

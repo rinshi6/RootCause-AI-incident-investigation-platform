@@ -11,9 +11,17 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from rootcause.core.errors import ConflictError, NotFoundError
-from rootcause.incidents.models import Incident, Project, Service, TelemetryFile
+from rootcause.incidents.models import (
+    Incident,
+    Project,
+    Service,
+    ServiceDependency,
+    TelemetryFile,
+)
+from rootcause.incidents.topology import known_calls
 
 Severity = Literal["critical", "high", "medium", "low"]
 Status = Literal["open", "resolved"]
@@ -84,6 +92,18 @@ async def import_dataset(session: AsyncSession, processed_dir: Path, dataset: st
         .values([{"project_id": project_id, "name": name} for name in names])
         .on_conflict_do_nothing()
     )
+    if calls := known_calls(names):
+        ids = await service_ids(session, project_id)
+        await session.execute(
+            insert(ServiceDependency)
+            .values(
+                [
+                    {"caller_id": ids[caller], "callee_id": ids[callee], "origin": "static"}
+                    for caller, callee in calls
+                ]
+            )
+            .on_conflict_do_nothing()
+        )
 
     starts_at = datetime.fromtimestamp(manifest.start_time, UTC)
     created = await session.execute(
@@ -195,6 +215,20 @@ async def service_ids(session: AsyncSession, project_id: uuid.UUID) -> dict[str,
         select(Service.name, Service.id).where(Service.project_id == project_id)
     )
     return {name: service_id for name, service_id in rows}
+
+
+async def service_calls(session: AsyncSession, project_id: uuid.UUID) -> list[tuple[str, str]]:
+    """The call graph as pairs of caller and callee."""
+    caller, callee = aliased(Service), aliased(Service)
+    rows = await session.execute(
+        select(caller.name, callee.name)
+        .select_from(ServiceDependency)
+        .join(caller, ServiceDependency.caller_id == caller.id)
+        .join(callee, ServiceDependency.callee_id == callee.id)
+        .where(caller.project_id == project_id)
+        .order_by(caller.name, callee.name)
+    )
+    return [(first, second) for first, second in rows]
 
 
 async def metrics_file(session: AsyncSession, incident_id: uuid.UUID) -> TelemetryFile:

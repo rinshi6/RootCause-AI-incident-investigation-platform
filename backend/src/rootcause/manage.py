@@ -7,16 +7,24 @@ import argparse
 import getpass
 import sys
 
+import psycopg
 from alembic import command
 from alembic.config import Config
+from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg import sql
+from psycopg.rows import DictRow, dict_row
 from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from rootcause import models  # noqa: F401 - registers all tables
-from rootcause.core.config import EVALUATION_ROLE, INFERENCE_ROLE, AdminSettings
+from rootcause.core.config import (
+    CHECKPOINT_SCHEMA,
+    EVALUATION_ROLE,
+    INFERENCE_ROLE,
+    AdminSettings,
+)
 from rootcause.evaluation.labels import import_labels
 from rootcause.identity.models import Role
 from rootcause.identity.service import new_user
@@ -43,11 +51,30 @@ def set_role_password(engine: Engine, role: str, password: SecretStr) -> None:
         connection.close()
 
 
+def create_checkpoint_tables(settings: AdminSettings) -> None:
+    """LangGraph brings its own migrations. The worker's role may use the tables, not make them."""
+    server = settings.owner_url.set(drivername="postgresql").render_as_string(hide_password=False)
+    with psycopg.Connection[DictRow].connect(
+        server,
+        autocommit=True,
+        prepare_threshold=0,
+        row_factory=dict_row,
+        options=f"-c search_path={CHECKPOINT_SCHEMA}",
+    ) as connection:
+        PostgresSaver(connection).setup()
+        connection.execute(
+            sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {} TO {}").format(
+                sql.Identifier(CHECKPOINT_SCHEMA), sql.Identifier(INFERENCE_ROLE)
+            )
+        )
+
+
 def migrate(settings: AdminSettings) -> None:
     """Bring the schema up to date and set the passwords of the restricted roles."""
     engine = create_engine(settings.owner_url)
     try:
         command.upgrade(alembic_config(engine), "head")
+        create_checkpoint_tables(settings)
         set_role_password(engine, INFERENCE_ROLE, settings.postgres_inference_password)
         set_role_password(engine, EVALUATION_ROLE, settings.postgres_evaluation_password)
     finally:
