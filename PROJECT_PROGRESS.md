@@ -104,7 +104,7 @@
 - [x] Paid trial on 5 development cases for $0.0044: the model answered 4 and one raised no alarm; no answer was rejected; same ranking as the statistics (`experiments/model-gpt-6-luna-development-20261225-112211.json`)
 - [x] After fixing the checks and the prompt: 2 development cases for $0.0017, both right, without filler suspects
 - [x] One validation case from each of the 5 experiments, once, for $0.0049: the right service is first in 4 of 5 for the model and for the statistics. On the packet loss case the model ranks it 2nd and the statistics 4th (`experiments/model-gpt-6-luna-validation-20261225-113741.json`)
-- [ ] The other 20 validation cases (about $0.02), together with the retrieval variants
+- [ ] The other 20 validation cases, in Phase 10 (about $0.02 per variant)
 - [x] CI passes on GitHub (2026-12-25)
 
 ## Known gaps
@@ -126,9 +126,9 @@
 - [x] No validation or test case can be inserted into the collection of past incidents, whether the code is honest about the split or not
 - [x] An incident never finds itself, checked for all 125 incidents through the real API
 - [x] Keyword search, with and without reranking, compared with a random order on development and validation cases: [docs/05-retrieval.md](docs/05-retrieval.md)
-- [ ] Vector and hybrid search compared with Recall@K, MRR and NDCG. Needs embeddings (at most $0.01)
+- [x] Vector and hybrid search compared with Recall@K, MRR and NDCG, for $0.00006: no better than keywords with reranking
 - [x] Three retrieval variants run with simulated embeddings, and continue without past incidents when the search fails
-- [ ] Retrieval variants compared with `llm_no_rag` and the statistics on validation cases. Needs paid calls
+- [x] Retrieval variants run once on the same 5 validation cases as before, for $0.0136: 4, 4 and 5 of 5 right. No proof that past incidents help
 - [x] 168 unit, 4 dataset and 59 integration tests pass locally
 - [x] Phase guide: [docs/learning/phase-08.md](docs/learning/phase-08.md)
-- [ ] CI passes on GitHub
+- [x] CI passes on GitHub (2026-12-25)

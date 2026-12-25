@@ -40,7 +40,7 @@ Methods, protections and results are in [Searching past incidents](../05-retriev
 
 **Embedding.** A model turns a text into 1,536 numbers, so that texts with similar meaning get similar numbers. "Similar" is measured by the angle between two such lists.
 
-**Why keywords as well?** Embeddings blur exact names. BM25 finds `cartservice` when you write `cartservice`. Each method finds things that the other misses.
+**Why keywords as well?** Embeddings blur exact names. BM25 finds `cartservice` when you write `cartservice`. Each method can find things that the other misses. In our measurements, adding vectors did not help, because all descriptions use the same few words.
 
 **Rank fusion.** A BM25 score of 7 and a similarity of 0.7 cannot be added. Positions can: an incident that is near the top of both lists wins.
 
@@ -102,7 +102,7 @@ A gap does not stop an investigation. The model continues without past incidents
 
 **"Why not a vector database?"** I have 90 vectors. PostgreSQL stores them next to the rest of the data, in the same transactions and with the same permissions. I would think about a separate system when an exact scan becomes too slow and an index in PostgreSQL does not help.
 
-**"Agentic or classic RAG?"** Classic search costs one embedding, and code decides the question, so it is predictable. The agentic variant can ask follow-up questions but may search badly or not at all. Both are built, and the comparison on the same cases decides.
+**"Agentic or classic RAG?"** Classic search costs one embedding, and code decides the question, so it is predictable. The agentic variant can ask follow-up questions but may search badly or not at all. I built both. On five cases the agentic one got one more right, but that is a single run, so I do not claim an advantage.
 
 **"What is the weak point?"** The past incidents are generated, so they are far more uniform than real reports. A good result here would not prove that the search works on documents written by tired people at night. And none of the validation problems is in the collection, so the search can teach patterns but never deliver the answer. That is fair, but harder than daily operation, where incidents repeat.
 

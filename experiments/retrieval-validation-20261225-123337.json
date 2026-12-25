@@ -1,0 +1,93 @@
+{
+ "split": "validation",
+ "k": 5,
+ "cases": 25,
+ "queries": 25,
+ "past_incidents": 45,
+ "embedding_model": "text-embedding-3-small",
+ "cost_usd": "0.000020",
+ "dataset": "re1-ob",
+ "code_sha256": "27e511eb23ec2c948ad792bfbdb1d816f5b7c441628361c749fee437723ee505",
+ "manifest_sha256": "eb8fc1430f49e7d24710ef55de4a14cc32fa8629008d057dea796a09d1be415f",
+ "git_commit": "5a336743eaa8501d7c22a176c823550c31d4ab2e",
+ "uncommitted_changes": false,
+ "results": {
+  "random": {
+   "precision": 0.40088000000000007,
+   "recall": 0.1113309649122807,
+   "mrr": 0.6083248984348983,
+   "mrr_same_fault": 0.40858667575473845,
+   "ndcg": 0.26770569780189546,
+   "ndcg_interval": [
+    0.22565582301672926,
+    0.2952276509585195
+   ]
+  },
+  "keyword": {
+   "precision": 0.7360000000000001,
+   "recall": 0.20974561403508774,
+   "mrr": 0.84,
+   "mrr_same_fault": 0.35063492063492063,
+   "ndcg": 0.43230316818010855,
+   "ndcg_interval": [
+    0.27756187552837547,
+    0.6541050357484725
+   ]
+  },
+  "keyword_reranked": {
+   "precision": 0.8640000000000001,
+   "recall": 0.24621929824561403,
+   "mrr": 0.86,
+   "mrr_same_fault": 0.6133333333333334,
+   "ndcg": 0.6752821326441258,
+   "ndcg_interval": [
+    0.4490816157326819,
+    0.90148264955557
+   ]
+  },
+  "vector": {
+   "precision": 0.8959999999999999,
+   "recall": 0.2546052631578947,
+   "mrr": 0.8666666666666666,
+   "mrr_same_fault": 0.2093073593073593,
+   "ndcg": 0.38134049103230927,
+   "ndcg_interval": [
+    0.308750678265357,
+    0.48262740930232
+   ]
+  },
+  "vector_reranked": {
+   "precision": 0.816,
+   "recall": 0.23421929824561402,
+   "mrr": 0.76,
+   "mrr_same_fault": 0.5347619047619048,
+   "ndcg": 0.5908323592706588,
+   "ndcg_interval": [
+    0.4053310669920488,
+    0.8121679589452768
+   ]
+  },
+  "hybrid": {
+   "precision": 0.8240000000000001,
+   "recall": 0.23368421052631574,
+   "mrr": 0.88,
+   "mrr_same_fault": 0.2926580086580086,
+   "ndcg": 0.4471186390762486,
+   "ndcg_interval": [
+    0.3065577878364167,
+    0.6074661934619278
+   ]
+  },
+  "hybrid_reranked": {
+   "precision": 0.84,
+   "recall": 0.24021929824561405,
+   "mrr": 0.8,
+   "mrr_same_fault": 0.5533333333333332,
+   "ndcg": 0.634582908011292,
+   "ndcg_interval": [
+    0.4255012922786102,
+    0.8643359178905535
+   ]
+  }
+ }
+}
