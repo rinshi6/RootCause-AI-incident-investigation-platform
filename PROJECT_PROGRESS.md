@@ -4,7 +4,7 @@
 |---|---|
 | 1. Requirements and design | Done |
 | 2. Environment and repository | In progress |
-| 3. Dataset processing | Not started |
+| 3. Dataset processing | Done locally; CI not confirmed |
 | 4. Database and backend | Not started |
 | 5. Statistical anomaly detection | Not started |
 | 6. OpenAI integration | Not started |
@@ -27,7 +27,7 @@
 - [x] Prerequisites, interview notes, assignments: [docs/learning/phase-01.md](docs/learning/phase-01.md)
 - [x] Design approved (2026-12-24)
 - [x] Dataset figures recomputed independently; reference score and leakage controls corrected (2026-12-24)
-- [ ] Decisions 16 to 18 approved: [docs/decisions.md](docs/decisions.md)
+- [x] Decisions 16 to 18 approved (2026-12-25): [docs/decisions.md](docs/decisions.md)
 
 ## Phase 2
 
@@ -40,12 +40,23 @@
 - [x] Docker Engine installed inside Ubuntu
 - [x] PostgreSQL and Redis healthy; 2 integration tests pass
 - [x] Health endpoint checked through a Redis outage and recovery
-- [ ] CI passes on GitHub (workflow written, never run)
+- [ ] CI passes on GitHub (not confirmed yet)
+
+## Phase 3
+
+- [x] Verified download; a damaged archive is rejected
+- [x] All 125 RE1-OB cases converted, none rejected; rebuilding gives identical files
+- [x] Labels and the raw archive kept apart from the processed telemetry
+- [x] Service guessed from innocent data at 0.17, where chance is 0.20; the check catches a planted leak
+- [x] Exploratory figures reproducible with the `profile` command
+- [x] 25 unit tests and 3 dataset tests pass locally
+- [x] Phase guide: [docs/learning/phase-03.md](docs/learning/phase-03.md)
 
 ## Known gaps
 
 - Memory and disk on the development machine are tight. Later phases must process one case at a time, and RE2 must not be extracted in full.
-- `uv run mypy` and `uv run pytest` fail on the development machine because `.venv` was created in another folder. Recreate it with `uv sync --reinstall`.
+- On the development machine, the `.venv` activation scripts still point to an old folder. `uv run` is not affected.
+- Labels are separated by folder only until Phase 4 adds the database role.
 - RE1-SS, RE1-TT and all RE2 archives have not been inspected.
 - Token counts in the cost estimate are assumptions until Phase 6.
-- The figures in the dataset analysis came from throwaway scripts. Phase 3 rebuilds them as repository code.
+- The scores in section 8 and the table in section 6.3 of the dataset analysis came from throwaway scripts. Phase 5 rebuilds the scores as repository code.

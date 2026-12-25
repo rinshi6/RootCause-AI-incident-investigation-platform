@@ -6,10 +6,14 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.168",
+    "numpy>=2.5",
+    "pandas>=3.1",
     "psycopg[binary]>=3.3",
+    "pyarrow>=27",
     "pydantic>=2.14",
     "pydantic-settings>=2.16",
     "redis>=8.2",
+    "scikit-learn>=1.10",
     "sqlalchemy[asyncio]>=2.1",
     "structlog>=26.1",
     "uvicorn>=0.58",
@@ -19,6 +23,7 @@ dependencies = [
 dev = [
     "httpx2>=2.18",
     "mypy>=2.5",
+    "pandas-stubs>=3.1",
     "pytest>=9.2",
     "pytest-asyncio>=1.5",
     "ruff>=0.17",
@@ -36,7 +41,10 @@ testpaths = ["backend/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers"
-markers = ["integration: needs PostgreSQL and Redis from docker compose"]
+markers = [
+    "integration: needs PostgreSQL and Redis from docker compose",
+    "dataset: needs data/raw/RE1-OB.zip",
+]
 
 [tool.ruff]
 line-length = 100
@@ -52,3 +60,7 @@ select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "RUF"]
 strict = true
 files = ["backend/src", "backend/tests"]
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pyarrow.*", "sklearn.*"]
+ignore_missing_imports = true

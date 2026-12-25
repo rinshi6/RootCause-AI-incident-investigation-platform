@@ -1,6 +1,6 @@
 # Architecture
 
-Status: Phase 1 design. Only the health endpoint, settings and logging exist so far. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
+Status: design, partly built. The health endpoint, settings, logging and RE1-OB data pipeline exist so far. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
 
 ## 1. Principles
 
@@ -570,9 +570,9 @@ rootcause-ai/
 │   │   ├── evaluation/       scorers, runner (own DB role)
 │   │   └── worker.py
 │   ├── migrations/
-│   └── tests/                unit/, integration/, leakage/, e2e/
+│   └── tests/                unit/, integration/, dataset/, e2e/
 ├── frontend/                 Next.js app
-├── data/                     git-ignored: raw/, processed/
+├── data/                     git-ignored: raw/, processed/, eval/ (labels)
 ├── knowledge/runbooks/       runbooks we write
 ├── experiments/              evaluation configs and result summaries
 ├── pipelines/                Phase 11: PySpark, Databricks

@@ -25,7 +25,9 @@ jobs:
           - name: types
             run: uv run mypy
           - name: unit
-            run: uv run pytest -m "not integration"
+            run: uv run pytest -m "not integration and not dataset"
+          - name: dataset
+            run: uv run python -m rootcause.processing download re1-ob && uv run pytest -m dataset
           - name: integration
             run: cp .env.example .env && docker compose up -d --wait && uv run pytest -m integration
     name: ${{ matrix.name }}
@@ -37,4 +39,10 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
+      # The download step checks the MD5 of a cached file too.
+      - if: matrix.name == 'dataset'
+        uses: actions/cache@v6.1.0
+        with:
+          path: data/raw/RE1-OB.zip
+          key: rcaeval-re1-ob-47cce26ed24140e8974e68f9db2a5e9c
       - run: ${{ matrix.run }}

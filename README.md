@@ -37,7 +37,8 @@ uv run python -m rootcause    # http://127.0.0.1:8000/docs
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy
-uv run pytest -m "not integration"   # no containers needed
+uv run pytest -m "not integration and not dataset"   # no containers or data needed
+uv run pytest -m dataset             # needs the archive, see Data
 uv run pytest -m integration         # needs the containers
 ```
 
@@ -51,4 +52,10 @@ uv run pytest -m integration         # needs the containers
 
 ## Data
 
-This project uses [RCAEval](https://zenodo.org/records/14590730) by Pham et al., licensed under CC BY 4.0. The data is downloaded by script and is not included in this repository.
+This project uses [RCAEval](https://zenodo.org/records/14590730) by Pham et al., licensed under CC BY 4.0. The data is not included in this repository. Download it (31 MB), convert it and test it for label leakage:
+
+```bash
+uv run python -m rootcause.processing download re1-ob
+uv run python -m rootcause.processing build
+uv run python -m rootcause.processing check
+```

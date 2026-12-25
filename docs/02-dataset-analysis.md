@@ -1,6 +1,6 @@
 # RCAEval dataset analysis
 
-**How this was verified.** Dataset metadata comes from the [Zenodo record](https://zenodo.org/records/14590730), read through its API on 2026-12-24. RE1-OB and RE3-OB were downloaded, their MD5 checksums matched, and their contents were inspected. RE1-SS, RE1-TT and every RE2 archive were **not** inspected; statements about them come from the authors' documentation. Collection methods come from the [paper](https://arxiv.org/abs/2412.17015). On the same day the main figures for the two inspected archives were recomputed with new scripts. The reference score in section 8 changed, section 3 now covers all 30 cases, and section 6.3 is new. The count of constant columns in section 5 was not rechecked.
+**How this was verified.** Dataset metadata comes from the [Zenodo record](https://zenodo.org/records/14590730), read through its API on 2026-12-24. RE1-OB and RE3-OB were downloaded, their MD5 checksums matched, and their contents were inspected. RE1-SS, RE1-TT and every RE2 archive were **not** inspected; statements about them come from the authors' documentation. Collection methods come from the [paper](https://arxiv.org/abs/2412.17015). On the same day the main figures for the two inspected archives were recomputed with new scripts. The reference score in section 8 changed, section 3 now covers all 30 cases, and section 6.3 is new. Sections 2, 5 and 6 can be checked against `uv run python -m rootcause.processing profile`.
 
 ## 1. What it contains
 
@@ -119,13 +119,14 @@ RE1 has no traces, so it uses this graph as static configuration.
 
 | Problem | Extent | Handling |
 |---|---|---|
-| Missing values | 11 of 125 cases | Forward-fill short gaps, keep a missingness flag, never fill from the future |
+| Missing values | 11 of 125 cases | Forward-fill gaps up to 15 s, never from the future; longer gaps stay empty. Counts go to the quality report |
+| Request load missing after 63 s | `productcatalogservice_cpu/3` | Left empty in the window; never invented |
 | Duplicate timestamps | 3 cases (7, 13 and 261 rows) | Keep the last row per second |
 | Window cut short | 3 cases; one has 464 s after injection, not 2,100 s | Covered by canonical windows |
 | Sock Shop columns in an OB case | `productcatalogservice_cpu/3` (`carts`, `catalogue`, `orders`, `front-end`) | Service allowlist |
 | Stray `frontend-check_mem` | `cartservice_disk/3` | Service allowlist |
 | Two naming schemes | All cases | Canonical metric names |
-| Constant columns | Median of 3 per case | Skip in scoring; guard against division by zero |
+| Constant columns | Median of 2 per raw case | Skip in scoring; guard against division by zero |
 | `_error` columns come and go with the fault type | Never present for adservice in cpu and mem cases, but in 92% of disk cases | Drop from the RE1 schema (section 6.3). The scores in section 8 were identical without them |
 
 ## 6. Ground-truth leakage
@@ -223,7 +224,7 @@ An exploratory check to learn how hard the task is. **Method, in full:** keep th
 What this means for the design:
 
 1. **The bar is high.** Simple statistics are right about two times in three on the data our system will see. The LLM must justify its cost against that.
-2. **Prefer median and IQR.** Merging to one latency column cuts the z-score on delay faults from 1.00 to 0.36, and IQR only from 0.88 to 0.64. Phase 3 should compare ways of merging `latency-50` and `latency-90` on development cases.
+2. **Prefer median and IQR.** Merging to one latency column cuts the z-score on delay faults from 1.00 to 0.36, and IQR only from 0.88 to 0.64. On the 50 development cases, using `latency-90` scored 35 correct, `latency-50` 32, and their mean 36. One case is not a real difference, so we keep `latency-90`.
 3. **The short window costs little with IQR.** On the same 75 cases, AC@1 is 0.693 with raw windows and 0.653 with canonical ones, a difference of three cases. The z-score on memory faults drops much more, from 0.80 to 0.47.
 4. **Packet loss is where there is most room to improve.** AC@1 is 0.36 to 0.44 on raw data.
 5. **These numbers are optimistic.** They use the true injection time, which a real system lacks. Phase 5 reports "onset given" and "onset detected" separately.
