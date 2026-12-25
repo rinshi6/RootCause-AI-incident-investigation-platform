@@ -2,11 +2,11 @@
 
 Evidence-backed root cause analysis for microservice incidents. Statistics find the anomalies, a language model explains them, and every claim must cite evidence that code can check.
 
-**Status:** early development. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Investigations rank suspected services with statistics, or let a model investigate with tools and past incidents, and check its answer. In a first small trial, one case from each of 5 validation experiments, both named the right service first in 4 of 5. That is too few cases to compare them. First results, with their limits, are in [Statistical anomaly detection](docs/04-anomaly-detection.md).
+**Status:** early development. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Investigations rank suspected services with statistics, or let a model investigate with tools and past incidents, and check its answer. A dashboard shows live progress, evidence and evaluation results. In a first small trial, one case from each of 5 validation experiments, both named the right service first in 4 of 5. That is too few cases to compare them. First results, with their limits, are in [Statistical anomaly detection](docs/04-anomaly-detection.md).
 
 ## Run it locally
 
-You need Docker and [uv](https://docs.astral.sh/uv/). uv installs Python 3.12 if it is missing.
+You need Docker, [uv](https://docs.astral.sh/uv/) and, for the dashboard, [Node.js](https://nodejs.org) 24. uv installs Python 3.12 if it is missing.
 
 First copy `.env.example` to `.env` and change every `change-me` value. Then start PostgreSQL and Redis in one of two ways.
 
@@ -34,6 +34,17 @@ uv run python -m rootcause           # http://127.0.0.1:8000/docs
 uv run python -m rootcause.worker    # in a second terminal
 ```
 
+And the dashboard, in a third terminal:
+
+```bash
+cd frontend
+npm ci
+npm run build
+npm start                            # http://127.0.0.1:3000
+```
+
+Build the dataset first (see [Data](#data)). Then sign in as the admin and import it with one click.
+
 An OpenAI key is optional. The default variant, `statistical`, never uses it. The variants that start with `llm_` do, and cost at most `max_cost_usd` per investigation. With `OPENAI_API_KEY` in `.env`, `uv run python -m rootcause.llm` shows what a small test call would cost, and `--pay` makes it.
 
 ## Checks
@@ -46,6 +57,15 @@ uv run lint-imports                  # module boundaries
 uv run pytest -m "not integration and not dataset"   # no containers or data needed
 uv run pytest -m dataset             # needs the archive, see Data
 uv run pytest -m integration         # needs the containers; recreates the database rootcause_test
+```
+
+In `frontend/`:
+
+```bash
+npm run lint
+npm run types
+npm run build
+npm run e2e                          # browser tests; needs the containers, recreates rootcause_test
 ```
 
 ## Documentation

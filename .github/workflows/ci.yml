@@ -46,3 +46,31 @@ jobs:
           path: data/raw/RE1-OB.zip
           key: rcaeval-re1-ob-47cce26ed24140e8974e68f9db2a5e9c
       - run: ${{ matrix.run }}
+
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run lint
+        working-directory: frontend
+      # A unit test checks openapi.json against the Python code.
+      - run: npm run api-types && git diff --exit-code src/lib/api-types.ts
+        working-directory: frontend
+      - run: npm run types && npm run build
+        working-directory: frontend
+      - run: uv sync --locked && cp .env.example .env && docker compose up -d --wait
+      - run: npm run e2e
+        working-directory: frontend

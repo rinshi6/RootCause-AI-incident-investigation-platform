@@ -15,7 +15,7 @@ from redis.asyncio import Redis
 
 from rootcause import models  # noqa: F401 - registers all tables
 from rootcause.api.errors import add_error_handlers, internal_error
-from rootcause.api.routers import auth, datasets, incidents, results
+from rootcause.api.routers import analytics, auth, datasets, incidents, results
 from rootcause.core.config import Settings, get_settings
 from rootcause.core.database import create_engine, create_sessions
 from rootcause.core.health import Check, Status, check_postgres, check_redis, run_checks
@@ -60,7 +60,7 @@ def create_app(settings: Settings | None = None, checks: dict[str, Check] | None
 
     app = FastAPI(title="RootCause AI", version="0.1.0", lifespan=lifespan)
     add_error_handlers(app)
-    for area in (auth, datasets, incidents, results):
+    for area in (auth, datasets, incidents, results, analytics):
         app.include_router(area.router, prefix="/api/v1")
 
     @app.middleware("http")

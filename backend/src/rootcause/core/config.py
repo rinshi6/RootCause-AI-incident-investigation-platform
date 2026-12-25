@@ -48,6 +48,7 @@ class Settings(DatabaseSettings):
     access_token_minutes: int = Field(default=60, ge=1, le=24 * 60)
 
     processed_dir: Path = Path("data/processed")
+    experiments_dir: Path = Path("experiments")
 
     openai_api_key: SecretStr | None = None
     openai_model: str = "gpt-6-luna"

@@ -18,6 +18,10 @@ dist/
 # Frontend
 node_modules/
 .next/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
 
 # Editors and OS
 .vscode/

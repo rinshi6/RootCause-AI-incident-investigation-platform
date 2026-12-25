@@ -14,6 +14,7 @@ from rootcause.identity.service import record_audit
 from rootcause.incidents import service
 from rootcause.incidents.service import Position, Severity, Status
 from rootcause.incidents.telemetry import downsample, read_metrics
+from rootcause.investigation import overview
 from rootcause.investigation import service as investigations
 from rootcause.investigation.findings import Variant
 
@@ -45,10 +46,25 @@ class IncidentOut(BaseModel):
 
 class IncidentDetail(IncidentOut):
     services: list[str]
+    calls: list[tuple[str, str]] = Field(description="Who calls whom, as caller and callee")
+
+
+class LatestInvestigation(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    variant: str
+    status: Literal["queued", "running", "completed", "failed"]
+    finished_at: datetime | None
+
+
+class ListedIncident(IncidentOut):
+    investigation: LatestInvestigation | None
+    suspect: str | None = Field(description="First suspect of that investigation")
 
 
 class IncidentPage(BaseModel):
-    items: list[IncidentOut]
+    items: list[ListedIncident]
     next_cursor: str | None
 
 
@@ -125,20 +141,39 @@ async def list_incidents(
     severity: Severity | None = None,
     started_from: AwareDatetime | None = None,
     started_before: AwareDatetime | None = None,
+    q: Annotated[str | None, Query(max_length=200, description="Part of the title")] = None,
+    investigation: overview.Progress | None = None,
+    service_name: Annotated[
+        str | None, Query(alias="service", max_length=100, description="The first suspect")
+    ] = None,
 ) -> IncidentPage:
     """Newest first. Pass `next_cursor` back as `cursor` to get the next page."""
     async with database() as session:
-        incidents, following = await service.list_incidents(
+        entries, following = await overview.list_incidents(
             session,
             limit,
             _decode(cursor) if cursor else None,
-            status,
-            severity,
-            started_from,
-            started_before,
+            overview.Filters(
+                text=q,
+                status=status,
+                severity=severity,
+                investigation=investigation,
+                service=service_name,
+                started_from=started_from,
+                started_before=started_before,
+            ),
         )
     return IncidentPage(
-        items=[IncidentOut.model_validate(incident) for incident in incidents],
+        items=[
+            ListedIncident(
+                **IncidentOut.model_validate(entry.incident).model_dump(),
+                investigation=LatestInvestigation.model_validate(entry.investigation)
+                if entry.investigation
+                else None,
+                suspect=entry.suspect,
+            )
+            for entry in entries
+        ],
         next_cursor=_encode(following) if following else None,
     )
 
@@ -148,7 +183,9 @@ async def get_incident(incident_id: uuid.UUID, _: Viewer, database: Database) ->
     async with database() as session:
         incident = await service.get_incident(session, incident_id)
         services = await service.service_names(session, incident.project_id)
-    return IncidentDetail(**IncidentOut.model_validate(incident).model_dump(), services=services)
+        calls = await service.service_calls(session, incident.project_id)
+    known = IncidentOut.model_validate(incident).model_dump()
+    return IncidentDetail(**known, services=services, calls=calls)
 
 
 @router.get("/{incident_id}/metrics")

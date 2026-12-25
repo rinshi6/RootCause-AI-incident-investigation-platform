@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design, partly built. The RE1-OB data pipeline, the database, the API for incidents, the worker, the statistical analysis and the investigation workflow with its model step exist so far. Retrieval, log and trace analysis and the dashboard do not. The model has only been tried on a few development and validation cases so far. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
+Status: design, partly built. The RE1-OB data pipeline, the database, the API for incidents, the worker, the statistical analysis the investigation workflow with its model step, the search for past incidents and the dashboard exist so far. The analysis of logs and traces does not. The model has only been tried on a few development and validation cases so far. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
 
 ## 1. Principles
 
@@ -486,9 +486,10 @@ All paths start with `/api/v1`. Errors use RFC 9457 problem details with a `requ
 |---|---|---|---|
 | GET `/health` | Public | 2 | Dependency state |
 | POST `/auth/token` | Public | 4 | Access token (added to the requested list) |
+| GET `/auth/me` | Viewer | 9 | Email and role (added to the requested list) |
 | POST `/datasets/import` | Admin | 4 | 200 with counts; takes well under a second, so it needs no job |
 | GET `/datasets` | Viewer | 4 | List |
-| POST, GET `/incidents` | Engineer, Viewer | 4 | 201, or a page with `next_cursor` |
+| POST, GET `/incidents` | Engineer, Viewer | 4 | 201, or a page with `next_cursor`; filters for title, severity, status, dates, investigation and main suspect |
 | GET `/incidents/{id}` | Viewer | 4 | Detail |
 | POST `/incidents/{id}/investigate` | Engineer | 4 | 202, investigation ID |
 | GET `/incidents/{id}/status` | Viewer | 4 | Latest investigation state |
@@ -502,7 +503,7 @@ All paths start with `/api/v1`. Errors use RFC 9457 problem details with a `requ
 | GET `/incidents/{id}/report` | Viewer | 7 | Report JSON |
 | POST `/incidents/{id}/feedback` | Engineer | 7 | 201 |
 | POST `/evaluations/run` | Admin | 10 | 202 |
-| GET `/evaluations/results` | Viewer | 10 | Metrics with intervals |
+| GET `/evaluations/results` | Viewer | 9 | Stored results with intervals |
 | GET `/analytics` | Viewer | 9 | Dashboard totals |
 
 Example with invented values, showing only the format:
@@ -536,6 +537,10 @@ Idempotency-Key: 4f7a...
 
 The SSE stream sends one kind of event, `progress`: the status, the cost and all steps so far, again after every change. The stream ends when the investigation does. Because each event is complete, a browser that reconnects needs no `Last-Event-ID`.
 
+### Dashboard
+
+The browser never calls the API directly. The dashboard's own server signs in, keeps the access token in a cookie that scripts cannot read, and forwards `/api/v1/*` with an `Authorization` header. It refuses writes from other origins, paths that would leave `/api/v1`, and `/auth/token`. The progress stream passes through unbuffered. Buttons are hidden by role only for convenience; the API enforces the roles.
+
 ## 7. Deployment
 
 **Local.** Docker Engine inside WSL runs PostgreSQL and Redis only (Docker Desktop also works). The API, worker and frontend run directly on Windows, which keeps memory use low on an 8 GB machine.
@@ -548,7 +553,7 @@ flowchart TB
   CF --> ALB["Application Load Balancer"]
   subgraph VPC
     ALB --> WEB["ECS Fargate: web"]
-    ALB --> API["ECS Fargate: api"]
+    WEB --> API["ECS Fargate: api"]
     WK["ECS Fargate: worker"]
     API --> RDS[("RDS PostgreSQL + pgvector")]
     WK --> RDS
@@ -594,7 +599,7 @@ rootcause-ai/
 │   │   └── worker.py
 │   ├── migrations/
 │   └── tests/                unit/, integration/, dataset/, e2e/
-├── frontend/                 Next.js app
+├── frontend/                 Next.js app; e2e/ has the browser tests
 ├── data/                     git-ignored: raw/, processed/, eval/ (labels)
 ├── experiments/              evaluation configs and result summaries
 ├── pipelines/                Phase 11: PySpark, Databricks

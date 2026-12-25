@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -174,35 +174,6 @@ async def get_incident(session: AsyncSession, incident_id: uuid.UUID) -> Inciden
     if incident is None:
         raise NotFoundError("incident not found")
     return incident
-
-
-async def list_incidents(
-    session: AsyncSession,
-    limit: int,
-    after: Position | None = None,
-    status: Status | None = None,
-    severity: Severity | None = None,
-    started_from: datetime | None = None,
-    started_before: datetime | None = None,
-) -> tuple[list[Incident], Position | None]:
-    """One page, newest first, and the position where the next page starts."""
-    order = tuple_(Incident.started_at, Incident.id)
-    query = select(Incident).order_by(Incident.started_at.desc(), Incident.id.desc())
-    if after:
-        query = query.where(order < after)
-    if status:
-        query = query.where(Incident.status == status)
-    if severity:
-        query = query.where(Incident.severity == severity)
-    if started_from:
-        query = query.where(Incident.started_at >= started_from)
-    if started_before:
-        query = query.where(Incident.started_at < started_before)
-    # One extra row tells us whether another page exists.
-    rows = list(await session.scalars(query.limit(limit + 1)))
-    page = rows[:limit]
-    more = len(rows) > limit
-    return page, (page[-1].started_at, page[-1].id) if more else None
 
 
 async def service_names(session: AsyncSession, project_id: uuid.UUID) -> list[str]:

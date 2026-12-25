@@ -1,0 +1,3094 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "RootCause AI",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/api/v1/auth/me": {
+   "get": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Who Am I",
+    "operationId": "who_am_i_api_v1_auth_me_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CurrentUser"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/auth/token": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Sign In",
+    "description": "Exchange an email (in the `username` field) and password for a token.",
+    "operationId": "sign_in_api_v1_auth_token_post",
+    "requestBody": {
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_sign_in_api_v1_auth_token_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Token"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/datasets": {
+   "get": {
+    "tags": [
+     "datasets"
+    ],
+    "summary": "List Datasets",
+    "operationId": "list_datasets_api_v1_datasets_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/DatasetInfo"
+         },
+         "type": "array",
+         "title": "Response List Datasets Api V1 Datasets Get"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/datasets/import": {
+   "post": {
+    "tags": [
+     "datasets"
+    ],
+    "summary": "Import Dataset",
+    "description": "Create one incident per case. Safe to repeat.",
+    "operationId": "import_dataset_api_v1_datasets_import_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImportResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/incidents": {
+   "post": {
+    "tags": [
+     "incidents"
+    ],
+    "summary": "Create Incident",
+    "operationId": "create_incident_api_v1_incidents_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IncidentCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IncidentOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "incidents"
+    ],
+    "summary": "List Incidents",
+    "description": "Newest first. Pass `next_cursor` back as `cursor` to get the next page.",
+    "operationId": "list_incidents_api_v1_incidents_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "open",
+          "resolved"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "severity",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "critical",
+          "high",
+          "medium",
+          "low"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Severity"
+      }
+     },
+     {
+      "name": "started_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Started From"
+      }
+     },
+     {
+      "name": "started_before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Started Before"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Part of the title",
+       "title": "Q"
+      },
+      "description": "Part of the title"
+     },
+     {
+      "name": "investigation",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "none",
+          "queued",
+          "running",
+          "completed",
+          "failed"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Investigation"
+      }
+     },
+     {
+      "name": "service",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "The first suspect",
+       "title": "Service"
+      },
+      "description": "The first suspect"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IncidentPage"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/incidents/{incident_id}": {
+   "get": {
+    "tags": [
+     "incidents"
+    ],
+    "summary": "Get Incident",
+    "operationId": "get_incident_api_v1_incidents__incident_id__get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Incident Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IncidentDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/incidents/{incident_id}/metrics": {
+   "get": {
+    "tags": [
+     "incidents"
+    ],
+    "summary": "Get Metrics",
+    "description": "Metric series, averaged down to at most `points` values each.",
+    "operationId": "get_metrics_api_v1_incidents__incident_id__metrics_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Incident Id"
+      }
+     },
+     {
+      "name": "service",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Service"
+      }
+     },
+     {
+      "name": "metric",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "enum": [
+           "cpu",
+           "mem",
+           "workload",
+           "latency"
+          ],
+          "type": "string"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Metric"
+      }
+     },
+     {
+      "name": "until",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Until"
+      }
+     },
+     {
+      "name": "points",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 480,
+       "minimum": 1,
+       "default": 120,
+       "title": "Points"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MetricsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/incidents/{incident_id}/investigate": {
+   "post": {
+    "tags": [
+     "incidents"
+    ],
+    "summary": "Investigate",
+    "description": "Queue an investigation. Repeating an `Idempotency-Key` returns the first one.",
+    "operationId": "investigate_api_v1_incidents__incident_id__investigate_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Incident Id"
+      }
+     },
+     {
+      "name": "idempotency-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Idempotency-Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InvestigateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InvestigationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/incidents/{incident_id}/status": {
+   "get": {
+    "tags": [
+     "incidents"
+    ],
+    "summary": "Get Status",
+    "description": "The latest investigation of this incident.",
+    "operationId": "get_status_api_v1_incidents__incident_id__status_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Incident Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InvestigationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/incidents/{incident_id}/root-causes": {
+   "get": {
+    "tags": [
+     "results"
+    ],
+    "summary": "Get Root Causes",
+    "description": "Suspected services, strongest first, from the newest completed investigation.",
+    "operationId": "get_root_causes_api_v1_incidents__incident_id__root_causes_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Incident Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RootCausesOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/incidents/{incident_id}/recommendations": {
+   "get": {
+    "tags": [
+     "results"
+    ],
+    "summary": "Get Recommendations",
+    "operationId": "get_recommendations_api_v1_incidents__incident_id__recommendations_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Incident Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RecommendationOut"
+         },
+         "title": "Response Get Recommendations Api V1 Incidents  Incident Id  Recommendations Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/incidents/{incident_id}/recommendations/{recommendation_id}/decision": {
+   "post": {
+    "tags": [
+     "results"
+    ],
+    "summary": "Decide",
+    "description": "Approve or reject, once. The platform records this and never acts on it.",
+    "operationId": "decide_api_v1_incidents__incident_id__recommendations__recommendation_id__decision_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Incident Id"
+      }
+     },
+     {
+      "name": "recommendation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Recommendation Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Decision"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecommendationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/incidents/{incident_id}/report": {
+   "get": {
+    "tags": [
+     "results"
+    ],
+    "summary": "Get Report",
+    "operationId": "get_report_api_v1_incidents__incident_id__report_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Incident Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/incidents/{incident_id}/similar": {
+   "get": {
+    "tags": [
+     "results"
+    ],
+    "summary": "Get Similar",
+    "description": "At most three past incidents with different causes, best match first.",
+    "operationId": "get_similar_api_v1_incidents__incident_id__similar_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Incident Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/SimilarIncidentOut"
+         },
+         "title": "Response Get Similar Api V1 Incidents  Incident Id  Similar Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/incidents/{incident_id}/feedback": {
+   "post": {
+    "tags": [
+     "results"
+    ],
+    "summary": "Give Feedback",
+    "description": "Judge the newest result. A later judgement replaces an earlier one in the report.",
+    "operationId": "give_feedback_api_v1_incidents__incident_id__feedback_post",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Incident Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FeedbackIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FeedbackOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/investigations/{investigation_id}/events": {
+   "get": {
+    "tags": [
+     "results"
+    ],
+    "summary": "Watch",
+    "description": "The complete progress, again after every change, until the investigation ends.\n\nEach event replaces the one before. So a client that reconnects has missed nothing.",
+    "operationId": "watch_api_v1_investigations__investigation_id__events_get",
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "investigation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Investigation Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "text/event-stream": {
+        "itemSchema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "string"
+          },
+          "event": {
+           "type": "string"
+          },
+          "id": {
+           "type": "string"
+          },
+          "retry": {
+           "type": "integer",
+           "minimum": 0
+          }
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Get Analytics",
+    "operationId": "get_analytics_api_v1_analytics_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticsOut"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/evaluations/results": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Get Evaluations",
+    "description": "Results of the evaluation commands, which run offline because they need the labels.",
+    "operationId": "get_evaluations_api_v1_evaluations_results_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EvaluationsOut"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "OAuth2PasswordBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/health": {
+   "get": {
+    "summary": "Health",
+    "operationId": "health_api_v1_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthResponse"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Service Unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AnalyticsOut": {
+    "properties": {
+     "incidents": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Incidents",
+      "description": "By status"
+     },
+     "investigations": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Investigations",
+      "description": "By status"
+     },
+     "median_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Median Seconds"
+     },
+     "p95_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P95 Seconds"
+     },
+     "cost_usd": {
+      "type": "string",
+      "title": "Cost Usd"
+     },
+     "verdicts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Verdicts",
+      "description": "What people say about the results"
+     },
+     "suspects": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Suspects",
+      "description": "Incidents per most suspected service"
+     },
+     "days": {
+      "items": {
+       "$ref": "#/components/schemas/DayOut"
+      },
+      "type": "array",
+      "title": "Days",
+      "description": "The last 14 days; days without work are missing"
+     }
+    },
+    "type": "object",
+    "required": [
+     "incidents",
+     "investigations",
+     "median_seconds",
+     "p95_seconds",
+     "cost_usd",
+     "verdicts",
+     "suspects",
+     "days"
+    ],
+    "title": "AnalyticsOut"
+   },
+   "AnomalyOut": {
+    "properties": {
+     "metric": {
+      "type": "string",
+      "title": "Metric"
+     },
+     "score": {
+      "type": "number",
+      "title": "Score",
+      "description": "Typical distance from the baseline, in usual spreads"
+     },
+     "baseline": {
+      "type": "number",
+      "title": "Baseline"
+     },
+     "observed": {
+      "type": "number",
+      "title": "Observed"
+     },
+     "first_seen_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "First Seen At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "metric",
+     "score",
+     "baseline",
+     "observed",
+     "first_seen_at"
+    ],
+    "title": "AnomalyOut"
+   },
+   "Body_sign_in_api_v1_auth_token_post": {
+    "properties": {
+     "grant_type": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^password$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Grant Type"
+     },
+     "username": {
+      "type": "string",
+      "title": "Username"
+     },
+     "password": {
+      "type": "string",
+      "format": "password",
+      "title": "Password"
+     },
+     "scope": {
+      "type": "string",
+      "title": "Scope",
+      "default": ""
+     },
+     "client_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Client Id"
+     },
+     "client_secret": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "format": "password",
+      "title": "Client Secret"
+     }
+    },
+    "type": "object",
+    "required": [
+     "username",
+     "password"
+    ],
+    "title": "Body_sign_in_api_v1_auth_token_post"
+   },
+   "CurrentUser": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "role": {
+      "$ref": "#/components/schemas/Role"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "role"
+    ],
+    "title": "CurrentUser"
+   },
+   "DatasetInfo": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "cases": {
+      "type": "integer",
+      "title": "Cases"
+     },
+     "imported": {
+      "type": "integer",
+      "title": "Imported"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "cases",
+     "imported"
+    ],
+    "title": "DatasetInfo"
+   },
+   "DayOut": {
+    "properties": {
+     "day": {
+      "type": "string",
+      "format": "date",
+      "title": "Day"
+     },
+     "investigations": {
+      "type": "integer",
+      "title": "Investigations"
+     },
+     "cost_usd": {
+      "type": "string",
+      "title": "Cost Usd"
+     }
+    },
+    "type": "object",
+    "required": [
+     "day",
+     "investigations",
+     "cost_usd"
+    ],
+    "title": "DayOut"
+   },
+   "Decision": {
+    "properties": {
+     "approved": {
+      "type": "boolean",
+      "title": "Approved"
+     }
+    },
+    "type": "object",
+    "required": [
+     "approved"
+    ],
+    "title": "Decision"
+   },
+   "EvaluationsOut": {
+    "properties": {
+     "statistics": {
+      "items": {
+       "$ref": "#/components/schemas/StatisticsRun"
+      },
+      "type": "array",
+      "title": "Statistics"
+     },
+     "models": {
+      "items": {
+       "$ref": "#/components/schemas/ModelRun"
+      },
+      "type": "array",
+      "title": "Models",
+      "description": "Newest first"
+     },
+     "retrieval": {
+      "items": {
+       "$ref": "#/components/schemas/RetrievalRun"
+      },
+      "type": "array",
+      "title": "Retrieval",
+      "description": "Newest first"
+     }
+    },
+    "type": "object",
+    "required": [
+     "statistics",
+     "models",
+     "retrieval"
+    ],
+    "title": "EvaluationsOut"
+   },
+   "EvidenceOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "service": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service"
+     },
+     "observed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observed At"
+     },
+     "summary": {
+      "type": "string",
+      "title": "Summary"
+     },
+     "values": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Values"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "service",
+     "observed_at",
+     "summary",
+     "values",
+     "source"
+    ],
+    "title": "EvidenceOut"
+   },
+   "FeedbackIn": {
+    "properties": {
+     "verdict": {
+      "type": "string",
+      "enum": [
+       "correct",
+       "partly_correct",
+       "incorrect"
+      ],
+      "title": "Verdict"
+     },
+     "corrected_service": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Corrected Service"
+     },
+     "comment": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comment"
+     }
+    },
+    "type": "object",
+    "required": [
+     "verdict"
+    ],
+    "title": "FeedbackIn"
+   },
+   "FeedbackOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "investigation_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Investigation Id"
+     },
+     "verdict": {
+      "type": "string",
+      "enum": [
+       "correct",
+       "partly_correct",
+       "incorrect"
+      ],
+      "title": "Verdict"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "investigation_id",
+     "verdict",
+     "created_at"
+    ],
+    "title": "FeedbackOut"
+   },
+   "GapOut": {
+    "properties": {
+     "step": {
+      "type": "string",
+      "title": "Step"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code"
+     }
+    },
+    "type": "object",
+    "required": [
+     "step",
+     "code"
+    ],
+    "title": "GapOut"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "HealthResponse": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "degraded"
+      ],
+      "title": "Status"
+     },
+     "dependencies": {
+      "additionalProperties": {
+       "type": "string",
+       "enum": [
+        "ok",
+        "unavailable"
+       ]
+      },
+      "type": "object",
+      "title": "Dependencies"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "dependencies"
+    ],
+    "title": "HealthResponse"
+   },
+   "ImportRequest": {
+    "properties": {
+     "dataset": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$",
+      "title": "Dataset"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset"
+    ],
+    "title": "ImportRequest"
+   },
+   "ImportResult": {
+    "properties": {
+     "dataset": {
+      "type": "string",
+      "title": "Dataset"
+     },
+     "created": {
+      "type": "integer",
+      "title": "Created"
+     },
+     "existing": {
+      "type": "integer",
+      "title": "Existing"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset",
+     "created",
+     "existing"
+    ],
+    "title": "ImportResult"
+   },
+   "IncidentCreate": {
+    "properties": {
+     "project": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Project"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title"
+     },
+     "severity": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "critical",
+         "high",
+         "medium",
+         "low"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Severity"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Started At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "project",
+     "title",
+     "started_at"
+    ],
+    "title": "IncidentCreate"
+   },
+   "IncidentDetail": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "severity": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "critical",
+         "high",
+         "medium",
+         "low"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Severity"
+     },
+     "severity_source": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "user",
+         "derived"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Severity Source"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "resolved"
+      ],
+      "title": "Status"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Started At"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "services": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Services"
+     },
+     "calls": {
+      "items": {
+       "prefixItems": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "string"
+        }
+       ],
+       "type": "array",
+       "maxItems": 2,
+       "minItems": 2
+      },
+      "type": "array",
+      "title": "Calls",
+      "description": "Who calls whom, as caller and callee"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "severity",
+     "severity_source",
+     "status",
+     "started_at",
+     "created_at",
+     "services",
+     "calls"
+    ],
+    "title": "IncidentDetail"
+   },
+   "IncidentOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "severity": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "critical",
+         "high",
+         "medium",
+         "low"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Severity"
+     },
+     "severity_source": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "user",
+         "derived"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Severity Source"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "resolved"
+      ],
+      "title": "Status"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Started At"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "severity",
+     "severity_source",
+     "status",
+     "started_at",
+     "created_at"
+    ],
+    "title": "IncidentOut"
+   },
+   "IncidentPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ListedIncident"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "next_cursor"
+    ],
+    "title": "IncidentPage"
+   },
+   "InvestigateRequest": {
+    "properties": {
+     "variant": {
+      "type": "string",
+      "enum": [
+       "statistical",
+       "llm_no_rag",
+       "llm_vector_rag",
+       "llm_hybrid_rag",
+       "llm_agentic_rag"
+      ],
+      "title": "Variant",
+      "default": "statistical"
+     },
+     "max_cost_usd": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 5.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Max Cost Usd",
+      "default": "0.05"
+     },
+     "observed_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observed Until",
+      "description": "The simulated present. Later telemetry stays hidden."
+     }
+    },
+    "type": "object",
+    "title": "InvestigateRequest"
+   },
+   "InvestigationOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "incident_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Incident Id"
+     },
+     "variant": {
+      "type": "string",
+      "title": "Variant"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "queued",
+       "running",
+       "completed",
+       "failed"
+      ],
+      "title": "Status"
+     },
+     "attempts": {
+      "type": "integer",
+      "title": "Attempts"
+     },
+     "observed_until": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Observed Until"
+     },
+     "cost_usd": {
+      "type": "string",
+      "title": "Cost Usd"
+     },
+     "cost_limit_usd": {
+      "type": "string",
+      "title": "Cost Limit Usd"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "error_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error Code"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "incident_id",
+     "variant",
+     "status",
+     "attempts",
+     "observed_until",
+     "cost_usd",
+     "cost_limit_usd",
+     "created_at",
+     "started_at",
+     "finished_at",
+     "error_code",
+     "summary"
+    ],
+    "title": "InvestigationOut"
+   },
+   "LatestInvestigation": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "variant": {
+      "type": "string",
+      "title": "Variant"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "queued",
+       "running",
+       "completed",
+       "failed"
+      ],
+      "title": "Status"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "variant",
+     "status",
+     "finished_at"
+    ],
+    "title": "LatestInvestigation"
+   },
+   "ListedIncident": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "severity": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "critical",
+         "high",
+         "medium",
+         "low"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Severity"
+     },
+     "severity_source": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "user",
+         "derived"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Severity Source"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "resolved"
+      ],
+      "title": "Status"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Started At"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "investigation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LatestInvestigation"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "suspect": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Suspect",
+      "description": "First suspect of that investigation"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "severity",
+     "severity_source",
+     "status",
+     "started_at",
+     "created_at",
+     "investigation",
+     "suspect"
+    ],
+    "title": "ListedIncident"
+   },
+   "MetricsOut": {
+    "properties": {
+     "times": {
+      "items": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "type": "array",
+      "title": "Times"
+     },
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/Series"
+      },
+      "type": "array",
+      "title": "Series"
+     }
+    },
+    "type": "object",
+    "required": [
+     "times",
+     "series"
+    ],
+    "title": "MetricsOut"
+   },
+   "ModelRun": {
+    "properties": {
+     "split": {
+      "type": "string",
+      "title": "Split"
+     },
+     "model": {
+      "type": "string",
+      "title": "Model"
+     },
+     "cases": {
+      "type": "integer",
+      "title": "Cases"
+     },
+     "ran_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Ran At"
+     },
+     "variants": {
+      "items": {
+       "$ref": "#/components/schemas/VariantScore"
+      },
+      "type": "array",
+      "title": "Variants"
+     }
+    },
+    "type": "object",
+    "required": [
+     "split",
+     "model",
+     "cases",
+     "ran_at",
+     "variants"
+    ],
+    "title": "ModelRun"
+   },
+   "RecommendationOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "service": {
+      "type": "string",
+      "title": "Service"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "action": {
+      "type": "string",
+      "title": "Action"
+     },
+     "risk": {
+      "type": "string",
+      "title": "Risk"
+     },
+     "verification": {
+      "type": "string",
+      "title": "Verification"
+     },
+     "rollback": {
+      "type": "string",
+      "title": "Rollback"
+     },
+     "prevention": {
+      "type": "string",
+      "title": "Prevention"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "approved",
+       "rejected"
+      ],
+      "title": "Status"
+     },
+     "decided_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "service",
+     "title",
+     "reason",
+     "action",
+     "risk",
+     "verification",
+     "rollback",
+     "prevention",
+     "status",
+     "decided_at"
+    ],
+    "title": "RecommendationOut"
+   },
+   "ReportOut": {
+    "properties": {
+     "incident_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Incident Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "severity": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Severity"
+     },
+     "summary": {
+      "type": "string",
+      "title": "Summary"
+     },
+     "timeline": {
+      "items": {
+       "$ref": "#/components/schemas/TimelineEntry"
+      },
+      "type": "array",
+      "title": "Timeline"
+     },
+     "affected_services": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Affected Services"
+     },
+     "symptoms": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Symptoms",
+      "description": "Services that only suffer from the root cause"
+     },
+     "result": {
+      "$ref": "#/components/schemas/RootCausesOut"
+     },
+     "evidence": {
+      "items": {
+       "$ref": "#/components/schemas/EvidenceOut"
+      },
+      "type": "array",
+      "title": "Evidence"
+     },
+     "recommendations": {
+      "items": {
+       "$ref": "#/components/schemas/RecommendationOut"
+      },
+      "type": "array",
+      "title": "Recommendations"
+     },
+     "gaps": {
+      "items": {
+       "$ref": "#/components/schemas/GapOut"
+      },
+      "type": "array",
+      "title": "Gaps",
+      "description": "Steps that failed; their findings are missing"
+     },
+     "review_status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "confirmed",
+       "corrected",
+       "rejected"
+      ],
+      "title": "Review Status"
+     },
+     "corrected_service": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Corrected Service"
+     },
+     "reviewer_comment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewer Comment"
+     },
+     "cost_usd": {
+      "type": "string",
+      "title": "Cost Usd"
+     }
+    },
+    "type": "object",
+    "required": [
+     "incident_id",
+     "title",
+     "severity",
+     "summary",
+     "timeline",
+     "affected_services",
+     "symptoms",
+     "result",
+     "evidence",
+     "recommendations",
+     "gaps",
+     "review_status",
+     "corrected_service",
+     "reviewer_comment",
+     "cost_usd"
+    ],
+    "title": "ReportOut"
+   },
+   "RetrievalRun": {
+    "properties": {
+     "split": {
+      "type": "string",
+      "title": "Split"
+     },
+     "queries": {
+      "type": "integer",
+      "title": "Queries"
+     },
+     "k": {
+      "type": "integer",
+      "title": "K"
+     },
+     "ran_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Ran At"
+     },
+     "methods": {
+      "items": {
+       "$ref": "#/components/schemas/SearchScore"
+      },
+      "type": "array",
+      "title": "Methods"
+     }
+    },
+    "type": "object",
+    "required": [
+     "split",
+     "queries",
+     "k",
+     "ran_at",
+     "methods"
+    ],
+    "title": "RetrievalRun"
+   },
+   "Role": {
+    "type": "string",
+    "enum": [
+     "viewer",
+     "engineer",
+     "admin"
+    ],
+    "title": "Role"
+   },
+   "RootCauseOut": {
+    "properties": {
+     "rank": {
+      "type": "integer",
+      "title": "Rank"
+     },
+     "service": {
+      "type": "string",
+      "title": "Service"
+     },
+     "score": {
+      "type": "number",
+      "title": "Score",
+      "description": "From the statistics, also when a model chose the rank"
+     },
+     "fault_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fault Type"
+     },
+     "support": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Support",
+      "description": "The model's own judgement; not a probability"
+     },
+     "reasoning": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reasoning"
+     },
+     "supporting_evidence": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Supporting Evidence"
+     },
+     "contradicting_evidence": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Contradicting Evidence"
+     },
+     "anomalies": {
+      "items": {
+       "$ref": "#/components/schemas/AnomalyOut"
+      },
+      "type": "array",
+      "title": "Anomalies"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rank",
+     "service",
+     "score",
+     "fault_type",
+     "support",
+     "reasoning",
+     "supporting_evidence",
+     "contradicting_evidence",
+     "anomalies"
+    ],
+    "title": "RootCauseOut"
+   },
+   "RootCausesOut": {
+    "properties": {
+     "investigation_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Investigation Id"
+     },
+     "method": {
+      "type": "string",
+      "title": "Method"
+     },
+     "answered_by": {
+      "type": "string",
+      "enum": [
+       "statistics",
+       "model"
+      ],
+      "title": "Answered By"
+     },
+     "fallback_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fallback Reason"
+     },
+     "abstained": {
+      "type": "boolean",
+      "title": "Abstained"
+     },
+     "abstain_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Abstain Reason"
+     },
+     "onset_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Onset At"
+     },
+     "root_causes": {
+      "items": {
+       "$ref": "#/components/schemas/RootCauseOut"
+      },
+      "type": "array",
+      "title": "Root Causes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "investigation_id",
+     "method",
+     "answered_by",
+     "fallback_reason",
+     "abstained",
+     "abstain_reason",
+     "onset_at",
+     "root_causes"
+    ],
+    "title": "RootCausesOut"
+   },
+   "Score": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "ac1": {
+      "type": "number",
+      "title": "Ac1"
+     },
+     "ac1_interval": {
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Ac1 Interval",
+      "description": "95% interval"
+     },
+     "ac3": {
+      "type": "number",
+      "title": "Ac3"
+     },
+     "mrr": {
+      "type": "number",
+      "title": "Mrr"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "ac1",
+     "ac1_interval",
+     "ac3",
+     "mrr"
+    ],
+    "title": "Score",
+    "description": "One method on one set of cases."
+   },
+   "SearchScore": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "ndcg": {
+      "type": "number",
+      "title": "Ndcg"
+     },
+     "ndcg_interval": {
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Ndcg Interval",
+      "description": "95% interval"
+     },
+     "precision": {
+      "type": "number",
+      "title": "Precision"
+     },
+     "recall": {
+      "type": "number",
+      "title": "Recall"
+     },
+     "mrr": {
+      "type": "number",
+      "title": "Mrr"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "ndcg",
+     "ndcg_interval",
+     "precision",
+     "recall",
+     "mrr"
+    ],
+    "title": "SearchScore"
+   },
+   "Series": {
+    "properties": {
+     "service": {
+      "type": "string",
+      "title": "Service"
+     },
+     "metric": {
+      "type": "string",
+      "title": "Metric"
+     },
+     "values": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Values"
+     }
+    },
+    "type": "object",
+    "required": [
+     "service",
+     "metric",
+     "values"
+    ],
+    "title": "Series"
+   },
+   "SimilarIncidentOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "root_cause_service": {
+      "type": "string",
+      "title": "Root Cause Service"
+     },
+     "fault_type": {
+      "type": "string",
+      "title": "Fault Type"
+     },
+     "symptoms": {
+      "type": "string",
+      "title": "Symptoms"
+     },
+     "resolution": {
+      "type": "string",
+      "title": "Resolution"
+     },
+     "origin": {
+      "type": "string",
+      "const": "derived",
+      "title": "Origin",
+      "description": "Generated from measurements, not written by a person",
+      "default": "derived"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "root_cause_service",
+     "fault_type",
+     "symptoms",
+     "resolution"
+    ],
+    "title": "SimilarIncidentOut"
+   },
+   "StatisticsRun": {
+    "properties": {
+     "split": {
+      "type": "string",
+      "title": "Split"
+     },
+     "cases": {
+      "type": "integer",
+      "title": "Cases"
+     },
+     "methods": {
+      "items": {
+       "$ref": "#/components/schemas/Score"
+      },
+      "type": "array",
+      "title": "Methods"
+     }
+    },
+    "type": "object",
+    "required": [
+     "split",
+     "cases",
+     "methods"
+    ],
+    "title": "StatisticsRun"
+   },
+   "TimelineEntry": {
+    "properties": {
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "At"
+     },
+     "event": {
+      "type": "string",
+      "title": "Event"
+     },
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence"
+     }
+    },
+    "type": "object",
+    "required": [
+     "at",
+     "event",
+     "evidence"
+    ],
+    "title": "TimelineEntry"
+   },
+   "Token": {
+    "properties": {
+     "access_token": {
+      "type": "string",
+      "title": "Access Token"
+     },
+     "token_type": {
+      "type": "string",
+      "const": "bearer",
+      "title": "Token Type",
+      "default": "bearer"
+     },
+     "expires_in": {
+      "type": "integer",
+      "title": "Expires In"
+     }
+    },
+    "type": "object",
+    "required": [
+     "access_token",
+     "expires_in"
+    ],
+    "title": "Token"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "VariantScore": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "ac1": {
+      "type": "number",
+      "title": "Ac1"
+     },
+     "ac1_interval": {
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Ac1 Interval",
+      "description": "95% interval"
+     },
+     "ac3": {
+      "type": "number",
+      "title": "Ac3"
+     },
+     "mrr": {
+      "type": "number",
+      "title": "Mrr"
+     },
+     "cost_usd": {
+      "type": "string",
+      "title": "Cost Usd"
+     },
+     "median_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Median Seconds"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "ac1",
+     "ac1_interval",
+     "ac3",
+     "mrr",
+     "cost_usd",
+     "median_seconds"
+    ],
+    "title": "VariantScore"
+   }
+  },
+  "securitySchemes": {
+   "OAuth2PasswordBearer": {
+    "type": "oauth2",
+    "flows": {
+     "password": {
+      "scopes": {},
+      "tokenUrl": "/api/v1/auth/token"
+     }
+    }
+   }
+  }
+ }
+}

@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
 
-from rootcause.api.deps import AppSettings, Database, limit_rate
+from rootcause.api.deps import AppSettings, Database, Viewer, limit_rate
+from rootcause.identity.models import Role
 from rootcause.identity.service import authenticate, create_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -15,6 +16,16 @@ class Token(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"  # noqa: S105 - a scheme, not a secret
     expires_in: int
+
+
+class CurrentUser(BaseModel):
+    email: str
+    role: Role
+
+
+@router.get("/me")
+async def who_am_i(user: Viewer) -> CurrentUser:
+    return CurrentUser(email=user.email, role=Role(user.role))
 
 
 @router.post("/token")

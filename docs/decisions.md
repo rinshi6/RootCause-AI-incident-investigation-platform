@@ -1,6 +1,6 @@
 # Architecture decisions
 
-Each entry records the choice, the reason, and what would change it. Entries 1 to 15 were **accepted** on 2026-12-24, and entries 16 to 18 on 2026-12-25 after the dataset was re-checked. Entries 19 to 22 were made while building Phase 4, entries 23 to 26 while building Phase 5, entries 27 to 31 while building Phase 6, entries 32 to 38 while building Phase 7, and entries 39 to 44 while building Phase 8. These five groups are open for review.
+Each entry records the choice, the reason, and what would change it. Entries 1 to 15 were **accepted** on 2026-12-24, and entries 16 to 18 on 2026-12-25 after the dataset was re-checked. Entries 19 to 22 were made while building Phase 4, entries 23 to 26 while building Phase 5, entries 27 to 31 while building Phase 6, entries 32 to 38 while building Phase 7, entries 39 to 44 while building Phase 8, and entries 45 to 51 while building Phase 9. These six groups are open for review.
 
 | # | Decision | Alternatives | Why | Reconsider when |
 |---|---|---|---|---|
@@ -48,6 +48,13 @@ Each entry records the choice, the reason, and what would change it. Entries 1 t
 | 42 | Our own BM25 in about 25 lines | `rank-bm25`, `bm25s` | The first has had no release for years, the second is made for large collections; ours is tested against a calculation by hand | The collection outgrows memory (see 12) |
 | 43 | Reranking by a pattern of symptoms without service names | A cross-encoder; asking a model to rerank | Free and repeatable; on development cases it raised NDCG@5 from 0.46 to 0.75 | Real reports have no such pattern |
 | 44 | The embedding model is a constant and not a setting | An environment variable | Vectors of different models cannot be compared, and the column has a fixed size | A second model is needed; then both must be stored |
+| 45 | The dashboard's server keeps the access token in an httpOnly cookie and forwards requests to the API | Token in `localStorage`; the browser calls the API directly with CORS | Scripts in the page cannot steal the token, and the API needs no change; writes need our own `Origin` | Other clients need browser access to the API |
+| 46 | Pages load their data in the browser (TanStack Query); the server only checks that a session exists | Server components that fetch data | The pages follow running work; one way to load data is easier to understand than two | Pages become public, or the first load is too slow |
+| 47 | TypeScript types are generated from the API, and CI checks that they are current | Types written by hand; a shared schema package | A renamed field breaks the build instead of the page | Not expected |
+| 48 | Filters are kept in the address; pages continue with a cursor ("Show more") | Component state; page numbers | Links and reloads keep the view; a cursor stays correct while incidents are added | Users need to jump to a certain page |
+| 49 | The overview shows people's verdicts, not accuracy | Compare predictions with the labels in the API | The API must not be able to read labels (decision 4); stored evaluation results have their own page | Never |
+| 50 | Few browser tests against the real API, worker and database, with an accessibility check on every page | Many component tests with imitated answers | They cover the cookie, the forwarding, the stream and the permissions together, in about a minute | The run takes more than a few minutes |
+| 51 | Copied shadcn/ui components, native selects and date fields, system fonts | A component library; font downloads | Few dependencies, usable with keyboard and phone from the start, nothing loaded from other servers | The design needs controls that browsers do not have |
 
 ## Technology introduced later, and the trigger
 

@@ -132,3 +132,16 @@
 - [x] 168 unit, 4 dataset and 59 integration tests pass locally
 - [x] Phase guide: [docs/learning/phase-08.md](docs/learning/phase-08.md)
 - [x] CI passes on GitHub (2026-12-25)
+
+## Phase 9
+
+- [x] Three pages work with real data: incidents with totals, investigation, evaluation results
+- [x] Live progress continues after a page reload, checked in a browser with a slowed-down worker
+- [x] Light and dark mode, chosen by the system or the user
+- [x] Contrast and other WCAG 2.2 AA rules checked automatically on every page, in both modes and at phone size; skip link and table scrolling work with the keyboard
+- [x] The access token never reaches the browser's scripts; writes from other websites are refused
+- [x] Approve or reject actions, judge results, download the report as JSON
+- [x] 171 unit, 4 dataset, 62 integration and 12 browser tests pass locally
+- [x] Phase guide: [docs/learning/phase-09.md](docs/learning/phase-09.md)
+- [ ] CI passes on GitHub
+- After the MVP: chat assistant, PDF export, logs and traces
