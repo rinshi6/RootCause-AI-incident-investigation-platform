@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design, partly built. The health endpoint, settings, logging and RE1-OB data pipeline exist so far. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
+Status: design, partly built. The RE1-OB data pipeline, the database, the API for incidents and the worker exist so far. The worker checks telemetry but does not analyze it yet. The reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
 
 ## 1. Principles
 
@@ -445,14 +445,14 @@ The three metadata tables requested for logs, metrics and traces are combined in
 | `runbooks` | `title`, `content`, `approved_by`, `approved_at` |
 | `audit_logs` | `user_id`, `action`, `target_type`, `target_id`, `request_id` |
 
-**Isolation.** `EVAL_*` tables live in the `eval` schema. The `app_inference` role has no privileges there. An integration test connects as that role and expects "permission denied".
+**Isolation.** `EVAL_*` tables live in the `eval` schema, without the prefix (`eval.labels`). The API and the worker log in as `app_inference`, which has no privileges there and cannot change users or existing audit entries. Label import and scoring log in as `app_evaluation`. Only the admin commands use the owner. An integration test connects as that role and expects "permission denied".
 
 **Indexes for known queries**
 
 | Query | Index |
 |---|---|
-| Incident list, newest first, filtered | `(project_id, status, started_at DESC, id)`, keyset pagination |
-| Claim the next job | Partial index on `created_at` where `status = 'queued'` |
+| Incident list, newest first, filtered | `(started_at, id)` and `(status, started_at, id)`, keyset pagination |
+| Claim the next job | Partial index on `created_at` where `status` is `queued` or `running` |
 | Evidence for an investigation | Unique `(investigation_id, ref)` |
 | Predictions in order | Unique `(investigation_id, rank)` |
 | Vector search | None at first: an exact scan over a few hundred rows is fast and has perfect recall. Add HNSW when measurements call for it |
@@ -465,8 +465,9 @@ All paths start with `/api/v1`. Errors use RFC 9457 problem details with a `requ
 
 | Method and path | Role | Phase | Result |
 |---|---|---|---|
-| GET `/health` | Public | 4 | Liveness and dependency state |
-| POST `/datasets/import` | Admin | 4 | 202, job ID |
+| GET `/health` | Public | 2 | Dependency state |
+| POST `/auth/token` | Public | 4 | Access token (added to the requested list) |
+| POST `/datasets/import` | Admin | 4 | 200 with counts; takes well under a second, so it needs no job |
 | GET `/datasets` | Viewer | 4 | List |
 | POST, GET `/incidents` | Engineer, Viewer | 4 | 201, or a page with `next_cursor` |
 | GET `/incidents/{id}` | Viewer | 4 | Detail |
@@ -560,7 +561,8 @@ rootcause-ai/
 │   │   ├── ingestion/        download, checksum, label split
 │   │   ├── processing/       canonical schema, windows, quality checks
 │   │   ├── anomaly/          detectors, service ranking
-│   │   ├── incidents/        incidents, replay clock
+│   │   ├── identity/         users, tokens, audit log
+│   │   ├── incidents/        incidents, telemetry reader, replay clock
 │   │   ├── investigation/    graph, nodes, tools, verifier, prompts/
 │   │   ├── llm/              OpenAI client, budget, fake client
 │   │   ├── retrieval/        chunking, embeddings, BM25, fusion
@@ -568,6 +570,7 @@ rootcause-ai/
 │   │   ├── review/           feedback
 │   │   ├── notification/     webhook
 │   │   ├── evaluation/       scorers, runner (own DB role)
+│   │   ├── manage.py         admin commands: migrate, create-user, import-labels
 │   │   └── worker.py
 │   ├── migrations/
 │   └── tests/                unit/, integration/, dataset/, e2e/

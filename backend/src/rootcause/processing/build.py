@@ -127,17 +127,3 @@ def build(dataset: str, archive_md5: str, cases: Iterable[RawCase], data_dir: Pa
     table.to_parquet(labels_dir / "labels.parquet")
     _write_json(labels_dir / "quality.json", {"rejected": rejected, "cases": quality})
     return rejected
-
-
-def verify(directory: Path) -> int:
-    """Check every file against the manifest and return the number of cases."""
-    manifest = json.loads((directory / "manifest.json").read_text("utf-8"))
-    expected = {f"{case['case_id']}.parquet": case["sha256"] for case in manifest["cases"]}
-    found = {
-        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-        for path in directory.glob("*.parquet")
-    }
-    if found != expected:
-        different = sorted(name for name, _ in found.items() ^ expected.items())
-        raise ValueError(f"files do not match the manifest: {', '.join(dict.fromkeys(different))}")
-    return len(found)

@@ -5,6 +5,8 @@ description = "Evidence-backed root cause analysis for microservice incidents"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic>=1.20",
+    "argon2-cffi>=25.1",
     "fastapi>=0.168",
     "numpy>=2.5",
     "pandas>=3.1",
@@ -12,6 +14,8 @@ dependencies = [
     "pyarrow>=27",
     "pydantic>=2.14",
     "pydantic-settings>=2.16",
+    "pyjwt>=2.15",
+    "python-multipart>=0.0.37",
     "redis>=8.2",
     "scikit-learn>=1.10",
     "sqlalchemy[asyncio]>=2.1",
@@ -22,6 +26,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx2>=2.18",
+    "import-linter>=2.18",
     "mypy>=2.5",
     "pandas-stubs>=3.1",
     "pytest>=9.2",
@@ -64,3 +69,22 @@ plugins = ["pydantic.mypy"]
 [[tool.mypy.overrides]]
 module = ["pyarrow.*", "sklearn.*"]
 ignore_missing_imports = true
+
+[tool.alembic]
+script_location = "%(here)s/backend/migrations"
+file_template = "%%(rev)s_%%(slug)s"
+
+[tool.importlinter]
+root_package = "rootcause"
+
+[[tool.importlinter.contracts]]
+name = "Modules depend downwards only"
+type = "layers"
+layers = ["api | worker | manage", "investigation", "incidents", "identity", "core"]
+containers = ["rootcause"]
+
+[[tool.importlinter.contracts]]
+name = "Inference code cannot reach labels or raw data"
+type = "forbidden"
+source_modules = ["rootcause.api", "rootcause.worker", "rootcause.investigation", "rootcause.incidents", "rootcause.identity", "rootcause.models"]
+forbidden_modules = ["rootcause.evaluation", "rootcause.ingestion", "rootcause.manage"]

@@ -3,9 +3,9 @@
 | Phase | Status |
 |---|---|
 | 1. Requirements and design | Done |
-| 2. Environment and repository | In progress |
-| 3. Dataset processing | Done locally; CI not confirmed |
-| 4. Database and backend | Not started |
+| 2. Environment and repository | Done |
+| 3. Dataset processing | Done |
+| 4. Database and backend | Done locally; CI not run |
 | 5. Statistical anomaly detection | Not started |
 | 6. OpenAI integration | Not started |
 | 7. LangGraph workflow | Not started |
@@ -40,7 +40,7 @@
 - [x] Docker Engine installed inside Ubuntu
 - [x] PostgreSQL and Redis healthy; 2 integration tests pass
 - [x] Health endpoint checked through a Redis outage and recovery
-- [ ] CI passes on GitHub (not confirmed yet)
+- [x] CI passes on GitHub (2026-12-25)
 
 ## Phase 3
 
@@ -51,12 +51,27 @@
 - [x] Exploratory figures reproducible with the `profile` command
 - [x] 25 unit tests and 3 dataset tests pass locally
 - [x] Phase guide: [docs/learning/phase-03.md](docs/learning/phase-03.md)
+- [x] CI passes on GitHub, including the dataset job (2026-12-25)
+
+## Phase 4
+
+- [x] Migrations run up, down and up again, and match the models
+- [x] The inference role is denied access to labels
+- [x] Roles enforced on every route; a locked-out user loses access at once
+- [x] Five parallel requests with one `Idempotency-Key` create one investigation
+- [x] The work of a killed worker process is resumed by another worker
+- [x] Module boundaries checked by import-linter
+- [x] Real API and worker processes run with all 125 RE1-OB incidents
+- [x] 33 unit, 3 dataset and 32 integration tests pass locally
+- [x] Phase guide: [docs/learning/phase-04.md](docs/learning/phase-04.md)
+- [ ] CI passes on GitHub
 
 ## Known gaps
 
 - Memory and disk on the development machine are tight. Later phases must process one case at a time, and RE2 must not be extracted in full.
 - On the development machine, the `.venv` activation scripts still point to an old folder. `uv run` is not affected.
-- Labels are separated by folder only until Phase 4 adds the database role.
+- On a development machine one person can read every password in `.env`, so the separation of roles protects against mistakes, not against that person. In a deployment each process must receive only its own secrets.
+- Investigations check the telemetry but produce no root causes until Phase 5.
 - RE1-SS, RE1-TT and all RE2 archives have not been inspected.
 - Token counts in the cost estimate are assumptions until Phase 6.
 - The scores in section 8 and the table in section 6.3 of the dataset analysis came from throwaway scripts. Phase 5 rebuilds the scores as repository code.

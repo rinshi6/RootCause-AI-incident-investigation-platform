@@ -6,10 +6,10 @@ from rootcause.core.config import Settings
 
 def make_settings(**overrides: object) -> Settings:
     values: dict[str, object] = {
-        "postgres_user": "u",
-        "postgres_password": "p@ss/word",
         "postgres_db": "d",
+        "postgres_inference_password": "p@ss/word",
         "redis_password": "r",
+        "auth_secret": "s" * 32,
     }
     return Settings(_env_file=None, **(values | overrides))  # type: ignore[arg-type]
 
@@ -26,6 +26,18 @@ def test_secrets_are_hidden_when_printed() -> None:
 
 
 def test_missing_password_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
-    with pytest.raises(ValidationError, match="postgres_password"):
-        Settings(_env_file=None, postgres_user="u", postgres_db="d", redis_password="r")
+    monkeypatch.delenv("REDIS_PASSWORD", raising=False)
+    with pytest.raises(ValidationError, match="redis_password"):
+        Settings(
+            _env_file=None, postgres_db="d", postgres_inference_password="p", auth_secret="s" * 32
+        )
+
+
+def test_application_logs_in_as_the_restricted_role() -> None:
+    assert make_settings().database_url.username == "app_inference"
+    assert "postgres_password" not in Settings.model_fields
+
+
+def test_production_rejects_example_secrets() -> None:
+    with pytest.raises(ValidationError, match="example secrets"):
+        make_settings(app_env="production", redis_password="change-me")

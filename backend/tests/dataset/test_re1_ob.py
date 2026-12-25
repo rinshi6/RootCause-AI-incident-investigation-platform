@@ -10,8 +10,9 @@ import pytest
 
 from rootcause.ingestion.archives import ARCHIVES
 from rootcause.ingestion.re1 import RawCase, read_cases
-from rootcause.processing.build import build, verify
+from rootcause.processing.build import build
 from rootcause.processing.leakage import SERVICE_LIMIT, check
+from rootcause.processing.manifest import verify
 
 pytestmark = pytest.mark.dataset
 ARCHIVE = Path("data/raw") / ARCHIVES["re1-ob"].name

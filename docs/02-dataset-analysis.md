@@ -174,7 +174,7 @@ So RE1 results are judged on the **service**. Fault-type accuracy may be shown o
 | Leak | Control |
 |---|---|
 | Directory and file names | Opaque IDs: HMAC of the path with a secret salt |
-| Labels in the database | Separate `eval` schema; the inference role has no access to it |
+| Labels in the database | Separate `eval` schema; the inference role has no access to it (built and tested in Phase 4) |
 | Start time | Shift every case to a synthetic start date |
 | Row count, midpoint injection | Cut one canonical window: 480 s long, with onset at a seeded random point 180 to 300 s in |
 | Column names | One fixed schema for all cases, without `_error` columns in RE1; import statistics are not shown to the model |

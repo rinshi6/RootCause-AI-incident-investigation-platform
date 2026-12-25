@@ -9,7 +9,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from rootcause.ingestion.re1 import RawCase, read_cases
-from rootcause.processing.build import build, verify
+from rootcause.processing.build import build
 from rootcause.processing.canonical import (
     COLUMNS,
     MAX_FILL_S,
@@ -22,6 +22,7 @@ from rootcause.processing.canonical import (
     lead_seconds,
 )
 from rootcause.processing.leakage import SERVICE_LIMIT, grouped_accuracy
+from rootcause.processing.manifest import verify
 from rootcause.processing.profile import profile
 from rootcause.processing.splits import split_for
 

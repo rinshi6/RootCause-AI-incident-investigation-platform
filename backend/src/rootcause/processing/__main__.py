@@ -9,8 +9,9 @@ import pandas as pd
 
 from rootcause.ingestion.archives import ARCHIVES, fetch
 from rootcause.ingestion.re1 import read_cases
-from rootcause.processing.build import build, verify
+from rootcause.processing.build import build
 from rootcause.processing.leakage import SERVICE_LIMIT, check
+from rootcause.processing.manifest import verify
 from rootcause.processing.profile import profile
 
 DATASET = "re1-ob"  # the only one with a converter so far

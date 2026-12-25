@@ -1,6 +1,6 @@
 # Architecture decisions
 
-Each entry records the choice, the reason, and what would change it. Entries 1 to 15 were **accepted** on 2026-12-24, and entries 16 to 18 on 2026-12-25 after the dataset was re-checked.
+Each entry records the choice, the reason, and what would change it. Entries 1 to 15 were **accepted** on 2026-12-24, and entries 16 to 18 on 2026-12-25 after the dataset was re-checked. Entries 19 to 22 were made while building Phase 4 and are open for review.
 
 | # | Decision | Alternatives | Why | Reconsider when |
 |---|---|---|---|---|
@@ -22,6 +22,10 @@ Each entry records the choice, the reason, and what would change it. Entries 1 t
 | 16 | Judge RE1 on the root-cause service only; show fault type with a warning | Report both as headline results | The recording period reveals the fault type even before the fault starts (dataset analysis, 6.3) | Fault types are tested on data recorded in one period |
 | 17 | No `_error` columns in the RE1 schema, and evidence expressed relative to each incident's own baseline | Keep all columns and absolute values | Both reveal the recording period; removing `_error` did not change the first scores | RE2 and RE3 use their own schema, checked in the same way |
 | 18 | Use BARO as the external baseline and the RCAEval scorer as a cross-check | Only our own statistics | A published method and an independent scorer make our results easier to trust | Not expected |
+| 19 | The investigation row is also its queue entry; claims are numbered | A separate jobs table | Status and result cannot disagree, and a worker that lost its lease cannot overwrite the result of the next one | A second kind of background job appears |
+| 20 | Workers have no shutdown procedure | Handling stop signals | Crash recovery must work anyway, so it is the only path and is tested by killing a process | Repeating work becomes expensive (model calls); the checkpoints of Phase 7 address that |
+| 21 | Rate limits are skipped while Redis is down | Refuse all requests | Losing the cache must not stop the product; every skipped check is logged | The API is reachable from the internet |
+| 22 | Tables are created by the phase that first uses them | All tables at once | An unused table is a guess that later needs a migration anyway | Not expected |
 
 ## Technology introduced later, and the trigger
 

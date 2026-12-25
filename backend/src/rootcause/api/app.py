@@ -1,6 +1,7 @@
 """FastAPI application factory."""
 
 import re
+import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -11,12 +12,16 @@ import structlog
 from fastapi import FastAPI, Request, Response, status
 from pydantic import BaseModel
 from redis.asyncio import Redis
-from sqlalchemy.ext.asyncio import create_async_engine
 
+from rootcause import models  # noqa: F401 - registers all tables
+from rootcause.api.errors import add_error_handlers, internal_error
+from rootcause.api.routers import auth, datasets, incidents
 from rootcause.core.config import Settings, get_settings
+from rootcause.core.database import create_engine, create_sessions
 from rootcause.core.health import Check, Status, check_postgres, check_redis, run_checks
 from rootcause.core.logging import configure_logging
 
+log = structlog.get_logger()
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
@@ -32,12 +37,17 @@ def create_app(settings: Settings | None = None, checks: dict[str, Check] | None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        engine = create_async_engine(settings.database_url, pool_size=5, pool_pre_ping=True)
+        engine = create_engine(settings.database_url)
         redis = Redis(
             host=settings.redis_host,
             port=settings.redis_port,
             password=settings.redis_password.get_secret_value(),
+            socket_connect_timeout=1,
+            socket_timeout=1,
         )
+        app.state.settings = settings
+        app.state.sessions = create_sessions(engine)
+        app.state.redis = redis
         app.state.checks = checks or {
             "postgres": partial(check_postgres, engine),
             "redis": partial(check_redis, redis),
@@ -49,6 +59,9 @@ def create_app(settings: Settings | None = None, checks: dict[str, Check] | None
             await engine.dispose()
 
     app = FastAPI(title="RootCause AI", version="0.1.0", lifespan=lifespan)
+    add_error_handlers(app)
+    for area in (auth, datasets, incidents):
+        app.include_router(area.router, prefix="/api/v1")
 
     @app.middleware("http")
     async def add_request_id(
@@ -57,8 +70,19 @@ def create_app(settings: Settings | None = None, checks: dict[str, Check] | None
         # Accept a caller's ID only if it is safe to write into logs and headers.
         supplied = request.headers.get("X-Request-ID", "")
         request_id = supplied if _REQUEST_ID.fullmatch(supplied) else uuid.uuid4().hex
+        started = time.perf_counter()
         with structlog.contextvars.bound_contextvars(request_id=request_id):
-            response = await call_next(request)
+            try:
+                response = await call_next(request)
+            except Exception as error:
+                response = internal_error(error)
+            log.info(
+                "request",
+                method=request.method,
+                path=request.url.path,
+                status=response.status_code,
+                duration_ms=round((time.perf_counter() - started) * 1000, 1),
+            )
         response.headers["X-Request-ID"] = request_id
         return response
 

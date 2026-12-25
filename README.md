@@ -8,7 +8,7 @@ Evidence-backed root cause analysis for microservice incidents. Statistics find 
 
 You need Docker and [uv](https://docs.astral.sh/uv/). uv installs Python 3.12 if it is missing.
 
-First copy `.env.example` to `.env` and change both passwords. Then start PostgreSQL and Redis in one of two ways.
+First copy `.env.example` to `.env` and change every `change-me` value. Then start PostgreSQL and Redis in one of two ways.
 
 **Docker Desktop, Linux or macOS:**
 
@@ -24,11 +24,14 @@ powershell -ExecutionPolicy Bypass -File infra\wsl\dev.ps1 up       # start
 powershell -ExecutionPolicy Bypass -File infra\wsl\dev.ps1 down     # stop, keeps the data
 ```
 
-Then start the API:
+Then prepare the database and start the API and the worker:
 
 ```bash
 uv sync
-uv run python -m rootcause    # http://127.0.0.1:8000/docs
+uv run python -m rootcause.manage migrate
+uv run python -m rootcause.manage create-user you@example.com --role admin
+uv run python -m rootcause           # http://127.0.0.1:8000/docs
+uv run python -m rootcause.worker    # in a second terminal
 ```
 
 ## Checks
@@ -37,6 +40,7 @@ uv run python -m rootcause    # http://127.0.0.1:8000/docs
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy
+uv run lint-imports                  # module boundaries
 uv run pytest -m "not integration and not dataset"   # no containers or data needed
 uv run pytest -m dataset             # needs the archive, see Data
 uv run pytest -m integration         # needs the containers
